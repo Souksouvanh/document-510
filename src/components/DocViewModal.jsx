@@ -17,7 +17,7 @@ import { Badge, Btn, SealMark } from './ui.jsx';
 import AttachmentPreview from './AttachmentPreview.jsx';
 
 
-export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusChange }) {
+export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusChange, canDelete }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isIncoming = doc.type === 'in';
   const dleft = doc.dueDate ? daysUntil(doc.dueDate) : null;
@@ -220,35 +220,40 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
         </div>
 
         {/* Modal Footer Controls (hidden in print) */}
+        {/* Modal Footer Controls (hidden in print) */}
         <div className="flex items-center justify-between px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 no-print">
-          {confirmDelete ? (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-red-600 dark:text-red-400 font-medium">
-                ຢືນຢັນການລົບເອກະສານນີ້?
-              </span>
+          {canDelete ? (
+            confirmDelete ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-red-600 dark:text-red-400 font-medium">
+                  ຢືນຢັນການລົບເອກະສານນີ້?
+                </span>
+                <Btn
+                  variant="danger"
+                  size="xs"
+                  onClick={() => onDelete(doc.id)}
+                >
+                  ຢືນຢັນລົບ
+                </Btn>
+                <Btn
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  ຍົກເລີກ
+                </Btn>
+              </div>
+            ) : (
               <Btn
                 variant="danger"
-                size="xs"
-                onClick={() => onDelete(doc.id)}
+                size="sm"
+                onClick={() => setConfirmDelete(true)}
               >
-                ຢືນຢັນລົບ
+                <Trash2 size={14} /> ລົບເອກະສານ
               </Btn>
-              <Btn
-                variant="ghost"
-                size="xs"
-                onClick={() => setConfirmDelete(false)}
-              >
-                ຍົກເລີກ
-              </Btn>
-            </div>
+            )
           ) : (
-            <Btn
-              variant="danger"
-              size="sm"
-              onClick={() => setConfirmDelete(true)}
-            >
-              <Trash2 size={14} /> ລົບເອກະສານ
-            </Btn>
+            <div />
           )}
 
           <div className="flex items-center gap-2">

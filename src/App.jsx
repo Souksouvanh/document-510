@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import AuditPage from './components/AuditPage.jsx';
 import {
   Inbox,
   Send,
@@ -13,18 +14,30 @@ import {
   Moon,
   AlertTriangle,
   CheckCircle2,
+  LogOut,
+  ClipboardList,   // <-- add
 } from 'lucide-react';
 import {
   DEFAULT_SETTINGS,
   toBE,
   daysUntil,
   todayISO,
-  sGet,
-  sSet,
-  sDelete,
-  sList,
-  seedSampleData,
+  getSampleSeedDocuments,
 } from './documentData.js';
+import {
+  getDocuments,
+  getDocument,
+  createDocument,
+  updateDocument,
+  deleteDocument,
+  nextCounter,
+  setCounter,
+  getSettings,
+  saveSettings,
+  getToken,
+  getStoredUser,
+  logout,
+} from './api.js';
 import { SealMark } from './components/ui.jsx';
 import DocFormModal from './components/DocFormModal.jsx';
 import DocViewModal from './components/DocViewModal.jsx';
@@ -32,8 +45,12 @@ import DocList from './components/DocList.jsx';
 import Dashboard from './components/Dashboard.jsx';
 import Reports from './components/Reports.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
+import Login from './components/Login.jsx';
+import { Users } from 'lucide-react';   // หรือเพิ่ม Users เข้าในรายการ import เดิมจาก 'lucide-react'
+import UsersPage from './components/UsersPage.jsx';
 
-export default function App() {
+function MainApp({ user, onLogout }) {
+  const isAdmin = user?.role === 'admin';
   const [loading, setLoading] = useState(true);
   const [documents, setDocuments] = useState([]);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
@@ -70,64 +87,62 @@ export default function App() {
     setTimeout(() => setToast(null), 3000);
   };
 
+  // Save or overwrite one document in the database
+  async function upsertDoc(doc) {
+    try {
+      return await createDocument(doc);
+    } catch {
+      return await updateDocument(doc.id, doc);
+    }
+  }
+
+  // Put the sample documents in the database
+  async function seedSampleData() {
+    const samples = getSampleSeedDocuments();
+    for (const doc of samples) {
+      await upsertDoc(doc);
+    }
+    const be = toBE(new Date().getFullYear());
+    await setCounter('in', be, 5);
+    await setCounter('out', be, 3);
+    return getDocuments();
+  }
+
   // Load settings & documents
   const loadAll = useCallback(async () => {
     setLoading(true);
+    try {
+      // 1. Load settings
+      const saved = await getSettings();
+      if (saved) setSettings((prev) => ({ ...prev, ...saved }));
 
-    // 1. Load settings
-    const settingsRaw = await sGet('meta:settings');
-    if (settingsRaw) {
-      try {
-        setSettings((prev) => ({ ...prev, ...JSON.parse(settingsRaw) }));
-      } catch {
-        // ignore invalid
-      }
+      // 2. Load documents
+      const docs = await getDocuments();
+
+      docs.sort(
+        (a, b) =>
+          (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)
+      );
+      setDocuments(docs);
+    } catch (e) {
+      console.error(e);
+      showToast('ເຊື່ອມຕໍ່ເຊີບເວີບໍ່ໄດ້ ກະລຸນາກວດສອບວ່າ API ກຳລັງເຮັດວຽກ', 'error');
     }
-
-    // 2. Load documents
-    const keys = await sList('doc:');
-    let docs = [];
-
-    if (keys.length > 0) {
-      const raws = await Promise.all(keys.map((k) => sGet(k)));
-      docs = raws
-        .filter(Boolean)
-        .map((r) => {
-          try {
-            return JSON.parse(r);
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean);
-    } else {
-      // First run: seed sample documents
-      docs = await seedSampleData();
-    }
-
-    docs.sort(
-      (a, b) =>
-        (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)
-    );
-    setDocuments(docs);
     setLoading(false);
   }, []);
 
   useEffect(() => {
+    if (!user) return;
     loadAll();
-  }, [loadAll]);
+  }, [user]);
 
   // Generate official running document number
   async function generateDocNumber(type, dateISO, currentSettings) {
     const year = new Date(dateISO || todayISO()).getFullYear();
     const be = toBE(year);
-    const counterKey = `meta:counter:${type}:${be}`;
-    const raw = await sGet(counterKey);
-    const n = raw ? parseInt(raw, 10) + 1 : 1;
-    await sSet(counterKey, String(n));
+    const n = await nextCounter(type, be);
     const prefix = type === 'in' ? currentSettings.prefixIn : currentSettings.prefixOut;
     return `${String(n).padStart(currentSettings.digits, '0')}/${prefix}`;
-
   }
 
   // Save document (Create / Edit)
@@ -135,70 +150,106 @@ export default function App() {
     const isNew = !form.id;
     const toSave = { ...form };
 
-    if (isNew) {
-      toSave.id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      toSave.docNumber = await generateDocNumber(toSave.type, toSave.date, settings);
-      toSave.createdAt = Date.now();
+    let saved;
+    try {
+      if (isNew) {
+        toSave.id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        toSave.docNumber = await generateDocNumber(toSave.type, toSave.date, settings);
+        saved = await createDocument(toSave);
+      } else {
+        saved = await updateDocument(toSave.id, toSave);
+      }
+    } catch (e) {
+      console.error(e);
+      showToast('ບໍ່ສາມາດບັນທຶກຂໍ້ມູນໄດ້ ກະລຸນາລອງໃໝ່ອີກຄັ້ງ', 'error');
+      return;
     }
 
-    const ok = await sSet(`doc:${toSave.id}`, JSON.stringify(toSave));
-    if (ok) {
-      setDocuments((prev) => {
-        const exists = prev.some((d) => d.id === toSave.id);
-        const next = exists
-          ? prev.map((d) => (d.id === toSave.id ? toSave : d))
-          : [toSave, ...prev];
-        next.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-        return next;
-      });
-      showToast(
-        isNew
-          ? `ບັນທຶກລົງທະບຽນເລກທີ ${toSave.docNumber} ສຳເລັດ`
-          : `ບັນທຶກການແກ້ໄຂ ${toSave.docNumber} ສຳເລັດ`,
-        'success'
-      );
-      setFormModal(null);
-      setViewDoc((v) => (v && v.id === toSave.id ? toSave : v));
-    } else {
-      showToast('ບໍ່ສາມາດບັນທຶກຂໍ້ມູນໄດ້ ກະລຸນາລອງໃໝ່ອີກຄັ້ງ', 'error');
-    }
+    setDocuments((prev) => {
+      const exists = prev.some((d) => d.id === saved.id);
+      const next = exists
+        ? prev.map((d) => (d.id === saved.id ? saved : d))
+        : [saved, ...prev];
+      next.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      return next;
+    });
+    showToast(
+      isNew
+        ? `ບັນທຶກລົງທະບຽນເລກທີ ${saved.docNumber} ສຳເລັດ`
+        : `ບັນທຶກການແກ້ໄຂ ${saved.docNumber} ສຳເລັດ`,
+      'success'
+    );
+    setFormModal(null);
+    setViewDoc((v) => (v && v.id === saved.id ? saved : v));
   }
 
   // Quick inline status change
   async function handleStatusChange(doc, newStatus) {
-    const updated = { ...doc, status: newStatus };
-    const ok = await sSet(`doc:${doc.id}`, JSON.stringify(updated));
-    if (ok) {
+    try {
+      const updated = await updateDocument(doc.id, { ...doc, status: newStatus });
       setDocuments((prev) => prev.map((d) => (d.id === doc.id ? updated : d)));
       setViewDoc(updated);
       showToast(`ປ່ຽນສະຖານະເປັນ "${newStatus}" ສຳເລັດ`, 'success');
+    } catch (e) {
+      console.error(e);
+      showToast('ປ່ຽນສະຖານະບໍ່ສຳເລັດ', 'error');
     }
   }
 
   // Delete document
   async function handleDelete(id) {
-    const ok = await sDelete(`doc:${id}`);
-    if (ok) {
+    if (!isAdmin) {
+      showToast('ບໍ່ມີສິດລົບເອກະສານ (ສະເພາະຜູ້ດູແລລະບົບ)', 'error');
+      return;
+    }
+    try {
+      await deleteDocument(id);
       setDocuments((prev) => prev.filter((d) => d.id !== id));
       setViewDoc(null);
       showToast('ລົບເອກະສານອອກຈາກລະບົບ ສຳເລັດ', 'success');
+    } catch (e) {
+      console.error(e);
+      showToast('ລົບເອກະສານບໍ່ສຳເລັດ', 'error');
+    }
+  }
+
+  // Open a document and load its attachment on demand
+  async function openDoc(d) {
+    setViewDoc(d); // show it right away
+    if (d.fileName && !d.fileData) {
+      try {
+        const full = await getDocument(d.id);
+        setViewDoc((v) => (v && v.id === d.id ? full : v));
+      } catch (e) {
+        console.error(e);
+      }
     }
   }
 
   // Save system settings
   async function handleSaveSettings(newSettings) {
     setSettings(newSettings);
-    await sSet('meta:settings', JSON.stringify(newSettings));
-    showToast('ບັນທຶກການຕັ້ງຄ່າລະບົບ ສຳເລັດ', 'success');
+    try {
+      await saveSettings(newSettings);
+      showToast('ບັນທຶກການຕັ້ງຄ່າລະບົບ ສຳເລັດ', 'success');
+    } catch (e) {
+      console.error(e);
+      showToast('ບັນທຶກການຕັ້ງຄ່າບໍ່ສຳເລັດ', 'error');
+    }
   }
 
   // Seed sample demo data
   async function handleSeedSample() {
     setLoading(true);
-    const samples = await seedSampleData();
-    setDocuments(samples);
+    try {
+      const samples = await seedSampleData();
+      setDocuments(samples);
+      showToast('ໂຫຼດຂໍ້ມູນຕົວຢ່າງສຳເລັດ', 'success');
+    } catch (e) {
+      console.error(e);
+      showToast('ໂຫຼດຂໍ້ມູນຕົວຢ່າງບໍ່ສຳເລັດ', 'error');
+    }
     setLoading(false);
-    showToast('ໂຫຼດຂໍ້ມູນຕົວຢ່າງສຳເລັດ', 'success');
   }
 
   // Export JSON backup
@@ -230,24 +281,33 @@ export default function App() {
       return;
     }
     setLoading(true);
-    if (data.settings) {
-      setSettings(data.settings);
-      await sSet('meta:settings', JSON.stringify(data.settings));
+    try {
+      if (data.settings) {
+        setSettings(data.settings);
+        await saveSettings(data.settings);
+      }
+      for (const doc of data.documents) {
+        await upsertDoc(doc);
+      }
+      setDocuments(await getDocuments());
+      showToast(`ກູ້ຄືນຂໍ້ມູນສຳເລັດ ${data.documents.length} ລາຍການ`, 'success');
+    } catch (e) {
+      console.error(e);
+      showToast('ກູ້ຄືນຂໍ້ມູນບໍ່ສຳເລັດ', 'error');
     }
-    for (const doc of data.documents) {
-      await sSet(`doc:${doc.id}`, JSON.stringify(doc));
-    }
-    setDocuments(data.documents);
     setLoading(false);
-    showToast(`ກູ້ຄືນຂໍ້ມູນສຳເລັດ ${data.documents.length} ລາຍການ`, 'success');
   }
 
   // Wipe database
   async function handleWipe() {
-    const keys = await sList('doc:');
-    await Promise.all(keys.map((k) => sDelete(k)));
-    setDocuments([]);
-    showToast('ລົບເອກະສານທັງໝົດອອກຈາກລະບົບສຳເລັດ', 'success');
+    try {
+      await Promise.all(documents.map((d) => deleteDocument(d.id)));
+      setDocuments([]);
+      showToast('ລົບເອກະສານທັງໝົດອອກຈາກລະບົບສຳເລັດ', 'success');
+    } catch (e) {
+      console.error(e);
+      showToast('ລົບເອກະສານບໍ່ສຳເລັດ', 'error');
+    }
   }
 
   // Overdue count for alert
@@ -260,7 +320,7 @@ export default function App() {
       daysUntil(d.dueDate) <= 3
   );
 
-  const navItems = [
+  const allNavItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     {
       id: 'in',
@@ -270,15 +330,23 @@ export default function App() {
     },
     { id: 'out', label: 'ເອກະສານຂາອອກ', icon: Send },
     { id: 'reports', label: 'ລາຍງານແລະສະຖິຕິ', icon: BarChart3 },
+    { id: 'users', label: 'ຈັດການຜູ້ໃຊ້', icon: Users },
+    { id: 'audit', label: 'ປະຫວັດການໃຊ້ງານ', icon: ClipboardList },
     { id: 'settings', label: 'ຕັ້ງຄ່າ', icon: SettingsIcon },
+
   ];
+  const adminOnly = ['users', 'settings', 'audit'];
+  const navItems = allNavItems.filter((item) => !adminOnly.includes(item.id) || isAdmin);
 
   const viewTitles = {
     dashboard: 'Dashboard',
     in: 'ເອກະສານຂາເຂົ້າ',
     out: 'ເອກະສານຂາອອກ',
     reports: 'ລາຍງານແລະສະຖິຕິ',
+    audit: 'ປະຫວັດການໃຊ້ງານ',
     settings: 'ຕັ້ງຄ່າ',
+    users: 'ຈັດການຜູ້ໃຊ້',
+
   };
 
   if (loading) {
@@ -360,6 +428,24 @@ export default function App() {
 
         {/* Sidebar Footer Controls */}
         <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+          {/* Signed-in user + logout */}
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                {user?.name || user?.username}
+              </p>
+              <p className="text-[11px] text-slate-400 truncate">{user?.role}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              title="ອອກຈາກລະບົບ"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+
           {/* Dark Mode Switcher */}
           <button
             type="button"
@@ -408,6 +494,14 @@ export default function App() {
             className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            title="ອອກຈາກລະບົບ"
+            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <LogOut size={18} />
           </button>
           <button
             type="button"
@@ -523,7 +617,7 @@ export default function App() {
                           <div
                             key={d.id}
                             onClick={() => {
-                              setViewDoc(d);
+                              openDoc(d);
                               setNotifOpen(false);
                             }}
                             className="p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
@@ -569,7 +663,7 @@ export default function App() {
           {view === 'dashboard' && (
             <Dashboard
               documents={documents}
-              onView={setViewDoc}
+              onView={openDoc}
               onGo={setView}
               onAdd={setFormModal}
             />
@@ -578,7 +672,7 @@ export default function App() {
             <DocList
               type="in"
               documents={documents}
-              onView={setViewDoc}
+              onView={openDoc}
               onAdd={() => setFormModal({ defaultType: 'in' })}
             />
           )}
@@ -586,12 +680,14 @@ export default function App() {
             <DocList
               type="out"
               documents={documents}
-              onView={setViewDoc}
+              onView={openDoc}
               onAdd={() => setFormModal({ defaultType: 'out' })}
             />
           )}
           {view === 'reports' && <Reports documents={documents} />}
-          {view === 'settings' && (
+          {view === 'users' && isAdmin && <UsersPage onLogout={onLogout} />}
+          {view === "audit" && isAdmin && <AuditPage />}
+          {view === 'settings' && isAdmin && (
             <SettingsPanel
               settings={settings}
               onSave={handleSaveSettings}
@@ -625,6 +721,7 @@ export default function App() {
             setFormModal({ initial: d, defaultType: d.type });
           }}
           onDelete={handleDelete}
+          canDelete={isAdmin}
           onStatusChange={handleStatusChange}
         />
       )}
@@ -647,4 +744,48 @@ export default function App() {
       )}
     </div>
   );
+}
+
+// ==========================================================================
+// Login gate: show the login screen until the user signs in
+// ==========================================================================
+export default function App() {
+  const [user, setUser] = useState(() => (getToken() ? getStoredUser() : null));
+  const [notice, setNotice] = useState(null);
+
+  // If the server says the token expired, go back to the login screen
+  useEffect(() => {
+    function handleExpired() {
+      setUser(null);
+      setNotice('ເຊດຊັນໝົດອາຍຸ, ກະລຸນາເຂົ້າສູ່ລະບົບໃໝ່');
+    }
+    window.addEventListener('auth:expired', handleExpired);
+    return () => window.removeEventListener('auth:expired', handleExpired);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const handleLogout = () => {
+    logout();
+    setUser(null);
+  };
+
+  if (!user) {
+    return (
+      <>
+        <Login onLoggedIn={setUser} orgName={DEFAULT_SETTINGS.orgName} />
+        {notice && (
+          <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-medium shadow-xl border bg-red-600 text-white border-red-700">
+            <AlertTriangle size={16} />
+            <span>{notice}</span>
+          </div>
+        )}
+      </>
+    );
+  }
+  return <MainApp user={user} onLogout={handleLogout} />;
 }

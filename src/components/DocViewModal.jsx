@@ -15,6 +15,7 @@ import {
 } from '../documentData.js';
 import { Badge, Btn, SealMark } from './ui.jsx';
 import AttachmentPreview from './AttachmentPreview.jsx';
+import DocHistory from "./DocHistory";
 
 
 export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusChange, canDelete }) {
@@ -203,6 +204,12 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
 
           {/* Attachment Preview */}
           <AttachmentPreview doc={doc} />
+
+          {canDelete && (
+            <div className="no-print">
+              <DocHistory documentId={doc.id} />
+            </div>
+          )}
 
           {/* Officer Certification Box (visible in print slip) */}
           {/* <div className="pt-6 border-t border-dashed border-slate-300 dark:border-slate-700 grid grid-cols-2 gap-6 text-center text-xs text-slate-500">

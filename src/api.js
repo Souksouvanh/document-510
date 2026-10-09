@@ -66,6 +66,8 @@ export const getDocuments = async () => (await request("/documents")).map(fix);
 
 export const getDocument = async (id) => fix(await request(`/documents/${id}`));
 
+export const getDocumentHistory = (id) => request(`/documents/${id}/history`);
+
 export const getAuditLogs = (params = {}) => {
     const qs = new URLSearchParams(
         Object.entries(params).filter(([, v]) => v !== "" && v != null)
@@ -104,3 +106,4 @@ export const updateUser = (id, data) =>
 
 export const deleteUser = (id) =>
     request(`/users/${id}`, { method: "DELETE" });
+

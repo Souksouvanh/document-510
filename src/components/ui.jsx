@@ -106,8 +106,8 @@ export function Card({ children, className = '', hover = false, onClick }) {
     <div
       onClick={onClick}
       className={`rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs transition-all ${hover
-          ? 'hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer'
-          : ''
+        ? 'hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer'
+        : ''
         } ${className}`}
     >
       {children}
@@ -167,8 +167,8 @@ export function StatCard({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       className={`group relative p-4 sm:p-5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs transition-all duration-200 text-left ${onClick
-          ? `cursor-pointer hover:-translate-y-0.5 hover:shadow-md ${scheme.borderColor}`
-          : ''
+        ? `cursor-pointer hover:-translate-y-0.5 hover:shadow-md ${scheme.borderColor}`
+        : ''
         } ${active ? scheme.activeBorder : ''}`}
     >
       <div className="flex items-start justify-between">
@@ -292,62 +292,17 @@ export function Modal({ isOpen, onClose, title, children, footer, maxWidth = 'ma
 // ==========================================================================
 // THAI OFFICIAL SEAL BADGE (SVG)
 // ==========================================================================
-export function SealMark({ size = 36, color = '#B91C1C', className = '' }) {
+import logo from '../assets/logo.png';
+
+export function SealMark({ size = 36, className = '' }) {
   return (
-    <svg
+    <img
+      src={logo}
+      alt="Logo"
       width={size}
       height={size}
-      viewBox="0 0 100 100"
-      className={`shrink-0 ${className}`}
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      {/* Outer Decorative Ring */}
-      <circle cx="50" cy="50" r="46" stroke={color} strokeWidth="3" />
-      <circle cx="50" cy="50" r="41" stroke={color} strokeWidth="1" strokeDasharray="3 2" />
-
-      {/* Inner Ring */}
-      <circle cx="50" cy="50" r="32" stroke={color} strokeWidth="2" />
-
-      {/* Decorative Star Accents */}
-      <circle cx="16" cy="50" r="2.5" fill={color} />
-      <circle cx="84" cy="50" r="2.5" fill={color} />
-
-      {/* Typography Seal */}
-      <text
-        x="50"
-        y="42"
-        fill={color}
-        fontSize="15"
-        fontWeight="700"
-        fontFamily="'Noto Sans Lao', 'Prompt', 'Sarabun', sans-serif"
-        textAnchor="middle"
-      >
-        สารบรรณ
-      </text>
-      <text
-        x="50"
-        y="58"
-        fill={color}
-        fontSize="11"
-        fontWeight="600"
-        fontFamily="'Noto Sans Lao', 'Prompt', 'Sarabun', sans-serif"
-        textAnchor="middle"
-      >
-        ทะเบียนรับ-ส่ง
-      </text>
-      <text
-        x="50"
-        y="72"
-        fill={color}
-        fontSize="8"
-        fontWeight="500"
-        fontFamily="'JetBrains Mono', monospace"
-        textAnchor="middle"
-      >
-        DOC-REGISTRY
-      </text>
-    </svg>
+      className={`shrink-0 object-contain ${className}`}
+    />
   );
 }
 

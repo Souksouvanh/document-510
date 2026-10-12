@@ -227,7 +227,6 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
         </div>
 
         {/* Modal Footer Controls (hidden in print) */}
-        {/* Modal Footer Controls (hidden in print) */}
         <div className="flex items-center justify-between px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 no-print">
           {canDelete ? (
             confirmDelete ? (

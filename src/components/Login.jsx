@@ -17,11 +17,20 @@ export default function Login({ onLoggedIn, orgName }) {
             const user = await login(username.trim(), password);
             onLoggedIn(user);
         } catch (err) {
-            setError(
-                err.message === 'Failed to fetch'
-                    ? 'ເຊື່ອມຕໍ່ເຊີບເວີບໍ່ໄດ້'
-                    : 'ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ'
-            );
+            if (err.message === 'Failed to fetch') {
+                setError('ເຊື່ອມຕໍ່ເຊີບເວີບໍ່ໄດ້');
+            } else if (err.status === 429) {
+                const mins = err.retryAfter ? Math.ceil(Number(err.retryAfter) / 60) : null;
+                setError(
+                    mins
+                        ? `ພະຍາຍາມເຂົ້າສູ່ລະບົບຫຼາຍເກີນໄປ ກະລຸນາລອງໃໝ່ອີກ ${mins} ນາທີ`
+                        : 'ພະຍາຍາມເຂົ້າສູ່ລະບົບຫຼາຍເກີນໄປ ກະລຸນາລອງໃໝ່ພາຍຫຼັງ'
+                );
+            } else if (err.status === 401) {
+                setError('ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ');
+            } else {
+                setError(err.message || 'ເກີດຂໍ້ຜິດພາດ ກະລຸນາລອງໃໝ່');
+            }
         }
         setBusy(false);
     }

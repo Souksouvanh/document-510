@@ -64,23 +64,23 @@ export default function Dashboard({ documents, onView, onGo, onAdd }) {
       {/* ==================================================================
           TOP BANNER & QUICK ACTIONS
           ================================================================== */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-br from-green-950 via-green-950 to-slate-900 p-6 sm:p-7 text-white shadow-lg">
+      <div className="relative overflow-hidden rounded-2xl border border-green-500/30 dark:border-green-400/30 bg-gradient-to-r from-emerald-600 via-green-600 to-emerald-500 dark:[background-image:none] dark:bg-green-600 p-6 sm:p-7 text-white shadow-lg">
         {/* Background glow effects */}
-        <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-green-600/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute right-1/3 -top-12 w-48 h-48 bg-red-500/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute right-1/3 -top-12 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-green-200 text-xs font-medium mb-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-medium mb-3">
               <Calendar size={13} />
               {/* <span>ປີງົບປະມານ พ.ศ. {beYear}</span> */}
-              <span className="w-1 h-1 rounded-full bg-green-300" />
+              <span className="w-1 h-1 rounded-full bg-white" />
               <span>ວັນທີ {formatThaiDate(now.toISOString().slice(0, 10))}</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white font-thai">
               ລະບົບຈັດການເອກະສານ ຂາເຂົ້າ-ຂາອອກ
             </h2>
-            <p className="text-sm text-green-200/80 mt-1 max-w-xl">
+            <p className="text-sm text-green-50/90 mt-1 max-w-xl">
               ຈັດການເອກະສານເຂົ້າອອກ ພ້ອມທັງຕິດຕາມກຳນົດເວລາ ໄດ້ຢ່າງສະດວກ ແລະວ່ອງໄວ
             </p>
           </div>
@@ -89,14 +89,14 @@ export default function Dashboard({ documents, onView, onGo, onAdd }) {
             <button
               type="button"
               onClick={() => onAdd({ defaultType: 'in' })}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-500 text-white font-medium text-sm shadow-sm transition-all duration-150 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 active:bg-emerald-100 text-emerald-800 font-semibold text-sm shadow-md transition-all duration-150 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
-              <FilePlus size={16} /> ບັນທຶກເອກະສານຂາເຂົ້າ
+              <FilePlus size={16} className="text-emerald-700" /> ບັນທຶກເອກະສານຂາເຂົ້າ
             </button>
             <button
               type="button"
               onClick={() => onAdd({ defaultType: 'out' })}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-medium text-sm backdrop-blur-md transition-all duration-150 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-medium text-sm backdrop-blur-md transition-all duration-150 hover:scale-[1.02] active:scale-[0.98] cursor-pointer border border-white/20"
             >
               <Send size={15} /> ບັນທຶກເອກະສານຂາອອກ
             </button>

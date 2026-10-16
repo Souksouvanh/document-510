@@ -16,6 +16,15 @@ export const logout = () => {
     localStorage.removeItem("auth_user");
 };
 
+// Build an Error that carries the HTTP status and Retry-After header,
+// so the UI can tell 401 (wrong password) from 429 (too many attempts).
+function makeError(res, data, fallback) {
+    const err = new Error(data.error || fallback);
+    err.status = res.status;
+    err.retryAfter = res.headers.get("Retry-After"); // seconds, or null
+    return err;
+}
+
 export async function login(username, password) {
     const res = await fetch(`${API}/auth/login`, {
         method: "POST",
@@ -23,7 +32,7 @@ export async function login(username, password) {
         body: JSON.stringify({ username, password }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Login failed");
+    if (!res.ok) throw makeError(res, data, "Login failed");
     localStorage.setItem("auth_token", data.token);
     localStorage.setItem("auth_user", JSON.stringify(data.user));
     return data.user;
@@ -37,24 +46,28 @@ async function request(path, options = {}) {
         headers: {
             "Content-Type": "application/json",
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...options.headers,
         },
     });
-    if (res.status === 401) {
+
+    if (res.status === 401 && !path.startsWith("/auth/login")) {
         const hadToken = !!token;
         logout();
         if (hadToken) window.dispatchEvent(new Event("auth:expired"));
-        throw new Error("Session expired, please log in again");
+        const err = new Error("Session expired, please log in again");
+        err.status = 401;
+        throw err;
     }
+
     if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || `Request failed: ${res.status}`);
+        const data = await res.json().catch(() => ({}));
+        throw makeError(res, data, `Request failed: ${res.status}`);
     }
     return res.json();
 }
 
 // Remove null fields and turn createdAt into a number,
-// so the data l
-// ooks like the old stored data.
+// so the data looks like the old stored data.
 const fix = (d) => {
     const clean = Object.fromEntries(
         Object.entries(d).filter(([, v]) => v !== null)
@@ -106,4 +119,3 @@ export const updateUser = (id, data) =>
 
 export const deleteUser = (id) =>
     request(`/users/${id}`, { method: "DELETE" });
-

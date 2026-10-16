@@ -1,6 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@100..900&display=swap');
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ==========================================================================
    DESIGN TOKENS (Primitive -> Semantic -> Component)
    Aligned with .agents/skills/design-system and ui-ux-pro-max

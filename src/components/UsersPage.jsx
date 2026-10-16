@@ -38,16 +38,17 @@ function AddUserModal({ onClose, onCreated, onToast }) {
     const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
     async function submit() {
-        if (!form.username.trim()) return onToast('ກະລຸນາໃສ່ຊື່ຜູ້ໃຊ້', 'error');
-        if (form.password.length < 8) return onToast('ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ 8 ຕົວ', 'error');
+        if (!form.username.trim()) return onToast?.('ກະລຸນາໃສ່ຊື່ຜູ້ໃຊ້', 'error');
+        if (form.password.length < 8) return onToast?.('ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ 8 ຕົວ', 'error');
         setSaving(true);
         try {
             const user = await createUser(form);
-            onCreated(user);
-            onToast('ເພີ່ມຜູ້ໃຊ້ສຳເລັດ', 'success');
-            onClose();
+            onCreated?.(user);
+            onToast?.('ເພີ່ມຜູ້ໃຊ້ສຳເລັດ', 'success');
+            onClose?.();
         } catch (e) {
-            onToast(e.message, 'error');
+            onToast?.(e.message, 'error');
+        } finally {
             setSaving(false);
         }
     }
@@ -75,7 +76,7 @@ function AddUserModal({ onClose, onCreated, onToast }) {
             </div>
             <div className="flex justify-end gap-2 pt-1">
                 <Btn variant="secondary" size="sm" onClick={onClose}>ຍົກເລີກ</Btn>
-                <Btn variant="primary" size="sm" onClick={saving ? undefined : submit}>
+                <Btn variant="primary" size="sm" onClick={saving ? undefined : submit} disabled={saving}>
                     {saving ? 'ກຳລັງບັນທຶກ...' : 'ບັນທຶກ'}
                 </Btn>
             </div>
@@ -88,14 +89,15 @@ function ResetPasswordModal({ user, onClose, onToast }) {
     const [saving, setSaving] = useState(false);
 
     async function submit() {
-        if (password.length < 8) return onToast('ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ 8 ຕົວ', 'error');
+        if (password.length < 8) return onToast?.('ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ 8 ຕົວ', 'error');
         setSaving(true);
         try {
             await updateUser(user.id, { password });
-            onToast(`ຕັ້ງລະຫັດຜ່ານໃໝ່ຂອງ ${user.username} ສຳເລັດ`, 'success');
-            onClose();
+            onToast?.(`ຕັ້ງລະຫັດຜ່ານໃໝ່ຂອງ ${user.username} ສຳເລັດ`, 'success');
+            onClose?.();
         } catch (e) {
-            onToast(e.message, 'error');
+            onToast?.(e.message, 'error');
+        } finally {
             setSaving(false);
         }
     }
@@ -147,9 +149,9 @@ export default function UsersPage({ currentUser, onToast }) {
         try {
             const updated = await updateUser(u.id, { role });
             setUsers((prev) => prev.map((x) => (x.id === u.id ? updated : x)));
-            onToast('ປ່ຽນສິດການໃຊ້ງານສຳເລັດ', 'success');
+            onToast?.('ປ່ຽນສິດການໃຊ້ງານສຳເລັດ', 'success');
         } catch (e) {
-            onToast(e.message, 'error');
+            onToast?.(e.message, 'error');
         }
     }
 
@@ -158,9 +160,9 @@ export default function UsersPage({ currentUser, onToast }) {
             await deleteUser(u.id);
             setUsers((prev) => prev.filter((x) => x.id !== u.id));
             setConfirmId(null);
-            onToast(`ລົບຜູ້ໃຊ້ ${u.username} ສຳເລັດ`, 'success');
+            onToast?.(`ລົບຜູ້ໃຊ້ ${u.username} ສຳເລັດ`, 'success');
         } catch (e) {
-            onToast(e.message, 'error');
+            onToast?.(e.message, 'error');
         }
     }
 

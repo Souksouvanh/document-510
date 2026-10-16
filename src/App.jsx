@@ -685,7 +685,9 @@ function MainApp({ user, onLogout }) {
             />
           )}
           {view === 'reports' && <Reports documents={documents} />}
-          {view === 'users' && isAdmin && <UsersPage onLogout={onLogout} />}
+          {view === 'users' && isAdmin && (
+            <UsersPage currentUser={user} onToast={showToast} onLogout={onLogout} />
+          )}
           {view === "audit" && isAdmin && <AuditPage />}
           {view === 'settings' && isAdmin && (
             <SettingsPanel

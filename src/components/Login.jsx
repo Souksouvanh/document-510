@@ -17,7 +17,7 @@ export default function Login({ onLoggedIn, orgName }) {
             const user = await login(username.trim(), password);
             onLoggedIn(user);
         } catch (err) {
-            if (err.message === 'Failed to fetch') {
+            if (err instanceof TypeError) {
                 setError('ເຊື່ອມຕໍ່ເຊີບເວີບໍ່ໄດ້');
             } else if (err.status === 429) {
                 const mins = err.retryAfter ? Math.ceil(Number(err.retryAfter) / 60) : null;

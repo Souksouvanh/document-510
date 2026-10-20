@@ -63,9 +63,11 @@ async function request(path, options = {}) {
         const data = await res.json().catch(() => ({}));
         throw makeError(res, data, `Request failed: ${res.status}`);
     }
-    return res.json();
-}
 
+    if (res.status === 204) return null;
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+}
 // Remove null fields and turn createdAt into a number,
 // so the data looks like the old stored data.
 const fix = (d) => {

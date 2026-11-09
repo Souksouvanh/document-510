@@ -15,7 +15,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   LogOut,
-  ClipboardList,   // <-- add
+  ClipboardList,
 } from 'lucide-react';
 import {
   DEFAULT_SETTINGS,
@@ -758,6 +758,7 @@ export default function App() {
   // If the server says the token expired, go back to the login screen
   useEffect(() => {
     function handleExpired() {
+      logout();
       setUser(null);
       setNotice('ເຊດຊັນໝົດອາຍຸ, ກະລຸນາເຂົ້າສູ່ລະບົບໃໝ່');
     }
@@ -765,6 +766,20 @@ export default function App() {
     return () => window.removeEventListener('auth:expired', handleExpired);
   }, []);
 
+  // Log the user out automatically at the exact moment the token expires
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const { exp } = JSON.parse(atob(getToken().split('.')[1]));
+      const ms = Math.max(exp * 1000 - Date.now(), 0);
+      const t = setTimeout(() => window.dispatchEvent(new Event('auth:expired')), ms);
+      return () => clearTimeout(t);
+    } catch {
+      // token couldn't be read; the next request will handle it
+    }
+  }, [user]);
+
+  // Hide the "session expired" message after 4 seconds 
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(null), 4000);

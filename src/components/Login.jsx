@@ -1,16 +1,27 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LogIn, AlertTriangle } from 'lucide-react';
 import { SealMark } from './ui.jsx';
 import { login } from '../api.js';
+
+const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export default function Login({ onLoggedIn, orgName }) {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [secondsLeft, setSecondsLeft] = useState(0);
+
+    // 1. Counts down once per second while locked
+    useEffect(() => {
+        if (secondsLeft <= 0) return;
+        const t = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
+        return () => clearTimeout(t);
+    }, [secondsLeft]);
 
     async function handleSubmit(e) {
         e.preventDefault();
+        if (secondsLeft > 0) return;
         setError('');
         setBusy(true);
         try {
@@ -20,6 +31,7 @@ export default function Login({ onLoggedIn, orgName }) {
             if (err instanceof TypeError) {
                 setError('ເຊື່ອມຕໍ່ເຊີບເວີບໍ່ໄດ້');
             } else if (err.status === 429) {
+                setSecondsLeft(Number(err.retryAfter) || 60);
                 const mins = err.retryAfter ? Math.ceil(Number(err.retryAfter) / 60) : null;
                 setError(
                     mins
@@ -88,10 +100,15 @@ export default function Login({ onLoggedIn, orgName }) {
 
                 <button
                     type="submit"
-                    disabled={busy}
+                    disabled={busy || secondsLeft > 0}
                     className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white font-semibold text-sm cursor-pointer"
                 >
-                    <LogIn size={16} /> {busy ? 'ກຳລັງເຂົ້າສູ່ລະບົບ...' : 'ເຂົ້າສູ່ລະບົບ'}
+                    <LogIn size={16} />{' '}
+                    {busy
+                        ? 'ກຳລັງເຂົ້າສູ່ລະບົບ...'
+                        : secondsLeft > 0
+                            ? `ລໍຖ້າ ${fmt(secondsLeft)}`
+                            : 'ເຂົ້າສູ່ລະບົບ'}
                 </button>
             </form>
         </div>

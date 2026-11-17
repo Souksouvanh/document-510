@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Check,
   Trash2,
@@ -9,9 +9,11 @@ import {
   RefreshCw,
   AlertTriangle,
   Sparkles,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { toBE } from '../documentData.js';
 import { Btn, Field, inputClass } from './ui.jsx';
+import ExcelImportModal from './ExcelImportModal.jsx';
 
 export default function SettingsPanel({
   settings,
@@ -20,10 +22,12 @@ export default function SettingsPanel({
   onSeedSample,
   onExportBackup,
   onImportBackup,
+  onImportExcel,
 }) {
   const [form, setForm] = useState(settings);
   const [saved, setSaved] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
+  const [excelModalOpen, setExcelModalOpen] = useState(false);
   const fileInputRef = useRef(null);
 
   const beYear = toBE(new Date().getFullYear());
@@ -206,6 +210,25 @@ export default function SettingsPanel({
               className="hidden"
             />
           </div>
+
+          {onImportExcel && (
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 sm:col-span-2">
+              <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1 flex items-center gap-1.5">
+                <FileSpreadsheet size={16} className="text-green-700 dark:text-green-500" />
+                ນຳເຂົ້າຂໍ້ມູນຈາກ Excel / CSV
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                ອັບໂຫຼດຂໍ້ມູນເອກະສານຈາກໄຟລ໌ Excel (.xlsx, .xls) ຫຼື .csv ເຂົ້າສູ່ຖານຂໍ້ມູນໂດຍກົງ
+              </p>
+              <Btn
+                variant="secondary"
+                size="sm"
+                onClick={() => setExcelModalOpen(true)}
+              >
+                <Upload size={14} /> ເປີດໜ້ານຳເຂົ້າ Excel / CSV
+              </Btn>
+            </div>
+          )}
         </div>
 
         {/* Load Sample Demo Data */}
@@ -272,6 +295,14 @@ export default function SettingsPanel({
           </Btn>
         )}
       </div>
+
+      {excelModalOpen && (
+        <ExcelImportModal
+          defaultType="in"
+          onClose={() => setExcelModalOpen(false)}
+          onImport={onImportExcel}
+        />
+      )}
     </div>
   );
 }

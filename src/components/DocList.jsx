@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Search,
   Download,
@@ -14,6 +14,7 @@ import {
   Send,
   Inbox,
   Paperclip,
+  Upload,
 } from 'lucide-react';
 import {
   STATUS_IN,
@@ -25,8 +26,10 @@ import {
   downloadCSV,
 } from '../documentData.js';
 import { Badge, Btn, EmptyState } from './ui.jsx';
+import ExcelImportModal from './ExcelImportModal.jsx';
 
-export default function DocList({ type, documents, onView, onAdd }) {
+
+export default function DocList({ type, documents, onView, onAdd, onImport }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -34,6 +37,7 @@ export default function DocList({ type, documents, onView, onAdd }) {
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'grid'
   const [sortBy, setSortBy] = useState('date_desc');
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [importOpen, setImportOpen] = useState(false);
 
   const statuses = type === 'in' ? STATUS_IN : STATUS_OUT;
   const isIncoming = type === 'in';
@@ -58,7 +62,7 @@ export default function DocList({ type, documents, onView, onAdd }) {
       .filter((d) => {
         const q = search.trim().toLowerCase();
         if (!q) return true;
-        return [d.docNumber, d.org, d.subject, d.category, d.notes]
+        return [d.docNumber, d.incomingNo, d.docCode, d.signer, d.copyType, d.org, d.subject, d.category, d.notes]
           .filter(Boolean)
           .join(' ')
           .toLowerCase()
@@ -134,7 +138,18 @@ export default function DocList({ type, documents, onView, onAdd }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          {onImport && (
+            <Btn
+              variant="secondary"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              title="ນຳເຂົ້າຂໍ້ມູນເອກະສານຈາກ Excel (.xlsx, .xls) ຫຼື CSV"
+            >
+              <Upload size={14} />
+              <span className="hidden sm:inline">ນຳເຂົ້າ</span> Excel/CSV
+            </Btn>
+          )}
           <Btn
             variant="secondary"
             size="sm"
@@ -170,7 +185,7 @@ export default function DocList({ type, documents, onView, onAdd }) {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="ຄົ້ນຫາເລກທີ / ໜ່ວຍງານ / ເລື່ອງ / ໝາຍເຫດ..."
+              placeholder="ຄົ້ນຫາເລກທີ / ພາກສ່ວນ / ເລື່ອງ / ໝາຍເຫດ..."
               className="w-full pl-10 pr-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/20"
             />
             {search && (
@@ -336,7 +351,7 @@ export default function DocList({ type, documents, onView, onAdd }) {
                   </th>
                   <th className="px-4 py-3.5">ເລກທີລົງທະບຽນ</th>
                   <th className="px-4 py-3.5">ວັນທີ</th>
-                  <th className="px-4 py-3.5">{isIncoming ? 'ຈາກ (ໜ່ວຍງານ)' : 'ເຖິງ (ໜ່ວຍງານ)'}</th>
+                  <th className="px-4 py-3.5">{isIncoming ? 'ມາຈາກພາກສ່ວນ' : 'ເຖິງພາກສ່ວນ'}</th>
                   <th className="px-4 py-3.5 min-w-[240px]">ເລື່ອງ / ລາຍລະອຽດ</th>
                   <th className="px-4 py-3.5">ໝວດໝູ່</th>
                   <th className="px-4 py-3.5">ສະຖານະ</th>
@@ -373,17 +388,32 @@ export default function DocList({ type, documents, onView, onAdd }) {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span className="tabular-nums font-semibold text-xs text-green-800 dark:text-green-500 bg-green-50 dark:bg-green-950/40 px-2 py-0.5 rounded-md border border-green-200/60 dark:border-green-950/60">
-                          ເລກທີ {doc.docNumber}
+                          {isIncoming ? `ເລກທີເຂົ້າ: ${doc.incomingNo || doc.docNumber}` : `ເລກທີ: ${doc.docCode || doc.docNumber}`}
                         </span>
+                        {doc.docCode && isIncoming && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            ເລກທີ: <span className="font-medium text-slate-700 dark:text-slate-300">{doc.docCode}</span>
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                        {formatThaiDate(doc.date)}
+                        <div>{formatThaiDate(doc.date)}</div>
+                        {doc.docDate && (
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            ລົງວັນທີ: {formatThaiDateShort(doc.docDate)}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200 max-w-[180px] truncate">
                         {doc.org}
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {doc.copyType === 'ສຳເນົາ' && (
+                            <span className="px-1.5 py-0.2 text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 rounded border border-amber-300 dark:border-amber-800 shrink-0">
+                              ສຳເນົາ
+                            </span>
+                          )}
                           <span className="font-medium text-slate-900 dark:text-slate-100 group-hover:text-green-700 dark:group-hover:text-green-500 transition-colors line-clamp-1">
                             {doc.subject}
                           </span>
@@ -391,11 +421,20 @@ export default function DocList({ type, documents, onView, onAdd }) {
                             <Paperclip size={13} className="text-slate-400 shrink-0" />
                           )}
                         </div>
-                        {doc.notes && (
-                          <p className="text-xs text-slate-400 dark:text-slate-500 line-clamp-1 mt-0.5">
-                            {doc.notes}
-                          </p>
-                        )}
+                        {/* Static type badge based on which list this doc is in */}
+                        <div className="mt-0.5">
+                          {isIncoming ? (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                              ຂາເຂົ້າ
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                              ຂາອອກ
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span className="text-xs text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
@@ -471,15 +510,37 @@ export default function DocList({ type, documents, onView, onAdd }) {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="tabular-nums font-semibold text-xs text-green-800 dark:text-green-500 bg-green-50 dark:bg-green-950/40 px-2 py-0.5 rounded border border-green-200/60 dark:border-green-950/60">
-                      ເລກທີ {doc.docNumber}
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="tabular-nums font-semibold text-xs text-green-800 dark:text-green-500 bg-green-50 dark:bg-green-950/40 px-2 py-0.5 rounded border border-green-200/60 dark:border-green-950/60">
+                        {isIncoming ? `ເລກທີເຂົ້າ: ${doc.incomingNo || doc.docNumber}` : `ເລກທີ: ${doc.docCode || doc.docNumber}`}
+                      </span>
+                      {doc.docCode && isIncoming && (
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          (ເລກທີ: {doc.docCode})
+                        </span>
+                      )}
+                    </div>
                     <Badge status={doc.status} size="xs" dot />
                   </div>
 
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-green-700 dark:group-hover:text-green-500 transition-colors line-clamp-2 mb-2">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-green-700 dark:group-hover:text-green-500 transition-colors line-clamp-2 mb-1">
                     {doc.subject}
                   </h3>
+
+                  {/* Static type badge based on which list this doc is in */}
+                  <div className="mb-2">
+                    {isIncoming ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                        ຂາເຂົ້າ
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                        ຂາອອກ
+                      </span>
+                    )}
+                  </div>
 
                   <div className="space-y-1 text-xs text-slate-500 dark:text-slate-400">
                     <div className="flex items-center gap-1.5 truncate">
@@ -517,6 +578,15 @@ export default function DocList({ type, documents, onView, onAdd }) {
             );
           })}
         </div>
+      )}
+
+      {/* Excel / CSV Import Modal */}
+      {importOpen && (
+        <ExcelImportModal
+          defaultType={type}
+          onClose={() => setImportOpen(false)}
+          onImport={onImport}
+        />
       )}
     </div>
   );

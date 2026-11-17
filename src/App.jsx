@@ -154,9 +154,28 @@ function MainApp({ user, onLogout }) {
     try {
       if (isNew) {
         toSave.id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        toSave.docNumber = await generateDocNumber(toSave.type, toSave.date, settings);
+        if (toSave.type === 'in') {
+          if (!toSave.incomingNo && !toSave.docNumber) {
+            toSave.docNumber = await generateDocNumber(toSave.type, toSave.date, settings);
+            toSave.incomingNo = toSave.docNumber;
+          } else {
+            toSave.docNumber = toSave.incomingNo || toSave.docNumber;
+            toSave.incomingNo = toSave.docNumber;
+          }
+        } else {
+          if (!toSave.docNumber && !toSave.docCode) {
+            toSave.docNumber = await generateDocNumber(toSave.type, toSave.date, settings);
+          } else if (toSave.docCode && !toSave.docNumber) {
+            toSave.docNumber = toSave.docCode;
+          }
+        }
         saved = await createDocument(toSave);
       } else {
+        if (toSave.type === 'in' && toSave.incomingNo) {
+          toSave.docNumber = toSave.incomingNo;
+        } else if (toSave.type === 'out' && toSave.docCode) {
+          toSave.docNumber = toSave.docCode;
+        }
         saved = await updateDocument(toSave.id, toSave);
       }
     } catch (e) {
@@ -296,6 +315,55 @@ function MainApp({ user, onLogout }) {
       showToast('ກູ້ຄືນຂໍ້ມູນບໍ່ສຳເລັດ', 'error');
     }
     setLoading(false);
+  }
+
+  // Import multiple documents from Excel / CSV into the database
+  async function handleImportExcelDocs(newDocs, onProgress) {
+    let successCount = 0;
+    let failCount = 0;
+    const total = newDocs.length;
+
+    for (let i = 0; i < total; i++) {
+      const doc = newDocs[i];
+      try {
+        const toSave = { ...doc };
+        if (!toSave.id) {
+          toSave.id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        }
+        if (toSave.type === 'in') {
+          if (!toSave.docNumber && !toSave.incomingNo) {
+            toSave.docNumber = await generateDocNumber(toSave.type, toSave.date, settings);
+            toSave.incomingNo = toSave.docNumber;
+          } else if (toSave.incomingNo && !toSave.docNumber) {
+            toSave.docNumber = toSave.incomingNo;
+          } else if (toSave.docNumber && !toSave.incomingNo) {
+            toSave.incomingNo = toSave.docNumber;
+          }
+        } else {
+          if (!toSave.docNumber && !toSave.docCode) {
+            toSave.docNumber = await generateDocNumber(toSave.type, toSave.date, settings);
+          } else if (toSave.docCode && !toSave.docNumber) {
+            toSave.docNumber = toSave.docCode;
+          }
+        }
+        await createDocument(toSave);
+        successCount++;
+      } catch (err) {
+        console.error('Failed to import document:', doc, err);
+        failCount++;
+      }
+      if (onProgress) onProgress(i + 1, total);
+    }
+
+    await loadAll();
+    if (successCount > 0) {
+      showToast(
+        `ນຳເຂົ້າສຳເລັດ ${successCount} ລາຍການ ${failCount > 0 ? `(ຜິດພາດ ${failCount} ລາຍການ)` : ''}`,
+        'success'
+      );
+    } else {
+      showToast('ບໍ່ສາມາດນຳເຂົ້າຂໍ້ມູນໄດ້', 'error');
+    }
   }
 
   // Wipe database
@@ -674,6 +742,7 @@ function MainApp({ user, onLogout }) {
               documents={documents}
               onView={openDoc}
               onAdd={() => setFormModal({ defaultType: 'in' })}
+              onImport={handleImportExcelDocs}
             />
           )}
           {view === 'out' && (
@@ -682,6 +751,7 @@ function MainApp({ user, onLogout }) {
               documents={documents}
               onView={openDoc}
               onAdd={() => setFormModal({ defaultType: 'out' })}
+              onImport={handleImportExcelDocs}
             />
           )}
           {view === 'reports' && <Reports documents={documents} />}
@@ -697,6 +767,7 @@ function MainApp({ user, onLogout }) {
               onSeedSample={handleSeedSample}
               onExportBackup={handleExportBackup}
               onImportBackup={handleImportBackup}
+              onImportExcel={handleImportExcelDocs}
             />
           )}
         </div>

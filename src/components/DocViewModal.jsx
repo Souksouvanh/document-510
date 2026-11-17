@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   FileText,
   X,
@@ -89,10 +89,10 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
 
             <div className="text-right">
               <div className="tabular-nums font-semibold text-lg text-green-800 dark:text-green-500 bg-green-50 dark:bg-green-950/40 px-3 py-1 rounded-lg border border-green-200 dark:border-green-900 inline-block">
-                ເລກທີ {doc.docNumber}
+                {isIncoming ? `ເລກທີເຂົ້າ: ${doc.incomingNo || doc.docNumber}` : `ເລກທີ: ${doc.docCode || doc.docNumber}`}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
-                ລົງວັນທີ {formatThaiDate(doc.date)}
+                {isIncoming ? `ວັນທີຮັບ: ${formatThaiDate(doc.date)}` : `ວັນທີ: ${formatThaiDate(doc.date)}`}
               </p>
             </div>
           </div>
@@ -110,6 +110,110 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
 
             {/* From/To & Category & Urgency */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-sm">
+              {isIncoming && (
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    ເລກທີເອກະສານເຂົ້າ:
+                  </span>
+                  <span className="font-semibold text-green-800 dark:text-green-400">
+                    {doc.incomingNo || doc.docNumber || '-'}
+                  </span>
+                </div>
+              )}
+              {doc.docCode && (
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    ເລກທີເອກະສານ:
+                  </span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {doc.docCode}
+                  </span>
+                </div>
+              )}
+              {doc.docDate && (
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    ລົງວັນທີ:
+                  </span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {formatThaiDate(doc.docDate)}
+                  </span>
+                </div>
+              )}
+              {doc.signer && (
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    ລົງລາຍເຊັນ:
+                  </span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {doc.signer}
+                  </span>
+                </div>
+              )}
+              {doc.signDate && (
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    ວັນທີເຊັນ:
+                  </span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {formatThaiDate(doc.signDate)}
+                  </span>
+                </div>
+              )}
+              {doc.assignedTo && (
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    ມອບໃຫ້ ພ/ນ ວິຊາສະເພາະ:
+                  </span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {doc.assignedTo}
+                  </span>
+                </div>
+              )}
+              {doc.staffContent && (
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    ພ/ນ - ເນື້ອໃນ:
+                  </span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {doc.staffContent}
+                  </span>
+                </div>
+              )}
+              {doc.receiverName && (
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    ຊື່ເຊັນຮັບ:
+                  </span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {doc.receiverName}
+                  </span>
+                </div>
+              )}
+              {doc.copyType && (
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    ຮູບແບບເອກະສານ:
+                  </span>
+                  <span
+                    className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${
+                      doc.copyType === 'ສຳເນົາ'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
+                        : 'bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300 border border-green-300 dark:border-green-800'
+                    }`}
+                  >
+                    {doc.copyType}
+                  </span>
+                </div>
+              )}
+              <div>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                  {isIncoming ? 'ວັນທີຮັບເອກະສານ:' : 'ວັນທີລົງທະບຽນ:'}
+                </span>
+                <span className="text-slate-700 dark:text-slate-300">
+                  {formatThaiDate(doc.date)}
+                </span>
+              </div>
               <div>
                 <span className="text-xs text-slate-500 dark:text-slate-400 block">
                   {isIncoming ? 'ຈາກ (ຜູ້ສົ່ງ):' : 'ເຖິງ (ຜູ້ຮັບ):'}
@@ -124,14 +228,6 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
                 </span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
                   {doc.category || '-'}
-                </span>
-              </div>
-              <div>
-                <span className="text-xs text-slate-500 dark:text-slate-400 block">
-                  ວັນທີລົງທະບຽນ:
-                </span>
-                <span className="text-slate-700 dark:text-slate-300">
-                  {formatThaiDate(doc.date)}
                 </span>
               </div>
               {doc.dueDate && (

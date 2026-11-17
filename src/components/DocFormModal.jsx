@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Inbox,
   Send,
@@ -22,10 +22,33 @@ import AttachmentPreview from './AttachmentPreview.jsx'; // NEW (adjust path to 
 export default function DocFormModal({ initial, defaultType = 'in', onClose, onSave }) {
   const isEdit = !!initial;
 
-  const [form, setForm] = useState(
-    initial || {
+  const [form, setForm] = useState(() => {
+    if (initial) {
+      return {
+        ...initial,
+        incomingNo: initial.incomingNo || (initial.type === 'in' ? initial.docNumber || '' : ''),
+        docCode: initial.docCode || '',
+        docDate: initial.docDate || '',
+        signer: initial.signer || initial.signedBy || '',
+        signDate: initial.signDate || '',
+        assignedTo: initial.assignedTo || '',
+        staffContent: initial.staffContent || '',
+        receiverName: initial.receiverName || '',
+        copyType: initial.copyType || 'ບໍ່ສຳເນົາ',
+      };
+    }
+    return {
       type: defaultType,
       date: todayISO(),
+      incomingNo: '',
+      docCode: '',
+      docDate: '',
+      signer: '',
+      signDate: '',
+      assignedTo: '',
+      staffContent: '',
+      receiverName: '',
+      copyType: 'ບໍ່ສຳເນົາ',
       org: '',
       subject: '',
       category: CATEGORY_OPTIONS[0],
@@ -36,8 +59,8 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
       fileName: '',
       fileType: '',
       fileData: '',
-    }
-  );
+    };
+  });
 
   const [fileError, setFileError] = useState('');
   const [dragging, setDragging] = useState(false); // NEW
@@ -205,45 +228,195 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
             </div>
           )}
 
-          {/* Row 1: Date & Urgency */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field
-              label="ວັນທີຮັບເອກະສານ"
-              required
-              error={validated && !form.date ? 'ກະລຸນາລະບຸວັນທີ' : null}
-            >
-              <div className="relative">
-                <input
-                  type="date"
+          {/* Row 1: Number & Date */}
+          {form.type === 'in' ? (
+            <>
+              {/* Row 1 (Incoming): ເລກທີເອກະສານເຂົ້າ & ວັນທີຮັບເອກະສານ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field
+                  label="ເລກທີເອກະສານເຂົ້າ"
+                  hint="ປະວ່າງເພື່ອສ້າງເລກທີອັດຕະໂນມັດ"
+                >
+                  <input
+                    type="text"
+                    value={form.incomingNo || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm((prev) => ({ ...prev, incomingNo: val, docNumber: val }));
+                    }}
+                    placeholder="ເຊັ່ນ: 001/ສສ (ປະວ່າງເພື່ອສ້າງເລກທີອັດຕະໂນມັດ)"
+                    className={inputClass}
+                  />
+                </Field>
+
+                <Field
+                  label="ວັນທີຮັບເອກະສານ"
                   required
-                  value={form.date}
-                  onChange={(e) => setField('date', e.target.value)}
-                  className={inputClass}
-                />
+                  error={validated && !form.date ? 'ກະລຸນາລະບຸວັນທີ' : null}
+                >
+                  <div className="relative">
+                    <input
+                      type="date"
+                      required
+                      value={form.date}
+                      onChange={(e) => setField('date', e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                </Field>
               </div>
-            </Field>
 
-            <Field label="ລະດັບຄວາມຮີບດ່ວນ">
-              <select
-                value={form.urgency || 'normal'}
-                onChange={(e) => setField('urgency', e.target.value)}
-                className={inputClass}
-              >
-                {URGENCY_LEVELS.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
+              {/* Row 2 (Incoming): ເລກທີເອກະສານ & ລົງວັນທີ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="ເລກທີເອກະສານ">
+                  <input
+                    type="text"
+                    value={form.docCode || ''}
+                    onChange={(e) => setField('docCode', e.target.value)}
+                    placeholder="ເຊັ່ນ: 125/ຫກ, 45/ກມ..."
+                    className={inputClass}
+                  />
+                </Field>
 
-          {/* Row 2: Organization/Sender/Recipient */}
+                <Field label="ລົງວັນທີ">
+                  <input
+                    type="date"
+                    value={form.docDate || ''}
+                    onChange={(e) => setField('docDate', e.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+
+              {/* Row 3 (Incoming): ລົງລາຍເຊັນ & ສຳເນົາ / ບໍ່ສຳເນົາ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="ລົງລາຍເຊັນ">
+                  <input
+                    type="text"
+                    value={form.signer || ''}
+                    onChange={(e) => setField('signer', e.target.value)}
+                    placeholder="ເຊັ່ນ: ທ່ານ ສົມສັກ..."
+                    className={inputClass}
+                  />
+                </Field>
+
+                <Field label="ສຳເນົາ / ບໍ່ສຳເນົາ">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg h-[40px] border border-slate-200 dark:border-slate-700 items-center">
+                    <button
+                      type="button"
+                      onClick={() => setField('copyType', 'ບໍ່ສຳເນົາ')}
+                      className={`flex items-center justify-center h-full rounded-md text-xs font-semibold transition-all cursor-pointer ${form.copyType === 'ບໍ່ສຳເນົາ'
+                          ? 'bg-amber-600 text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                    >
+                      ບໍ່ສຳເນົາ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setField('copyType', 'ສຳເນົາ')}
+                      className={`flex items-center justify-center h-full rounded-md text-xs font-semibold transition-all cursor-pointer ${form.copyType === 'ສຳເນົາ'
+                          ? 'bg-green-700 text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                    >
+                      ສຳເນົາ
+                    </button>
+                  </div>
+                </Field>
+              </div>
+
+              {/* Row 4 (Incoming): ວັນທີເຊັນ & ຊື່ເຊັນຮັບ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="ວັນທີເຊັນ">
+                  <input
+                    type="date"
+                    value={form.signDate || ''}
+                    onChange={(e) => setField('signDate', e.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="ຊື່ເຊັນຮັບ">
+                  <input
+                    type="text"
+                    value={form.receiverName || ''}
+                    onChange={(e) => setField('receiverName', e.target.value)}
+                    placeholder="ຊື່ຜູ້ເຊັນຮັບ..."
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+
+              {/* Row 5 (Incoming): ມອບໃຫ້ ພ/ນ ວິຊາສະເພາະ & ພ/ນ - ເນື້ອໃນ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="ມອບໃຫ້ ພ/ນ ວິຊາສະເພາະ">
+                  <input
+                    type="text"
+                    value={form.assignedTo || ''}
+                    onChange={(e) => setField('assignedTo', e.target.value)}
+                    placeholder="ຊື່ພະນັກງານ..."
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="ພ/ນ - ເນື້ອໃນ">
+                  <input
+                    type="text"
+                    value={form.staffContent || ''}
+                    onChange={(e) => setField('staffContent', e.target.value)}
+                    placeholder="ເນື້ອໃນ..."
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Outgoing: ເລກທີເອກະສານ & ລົງວັນທີ / ວັນທີອອກ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field
+                  label="ເລກທີເອກະສານ"
+                  hint="ປະວ່າງເພື່ອສ້າງເລກທີອັດຕະໂນມັດ"
+                >
+                  <input
+                    type="text"
+                    value={form.docCode || form.docNumber || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm((prev) => ({ ...prev, docCode: val, docNumber: val }));
+                    }}
+                    placeholder="ເຊັ່ນ: 001/ຄບພ (ປະວ່າງເພື່ອສ້າງເລກທີອັດຕະໂນມັດ)"
+                    className={inputClass}
+                  />
+                </Field>
+
+                <Field
+                  label="ລົງວັນທີ"
+                  required
+                  error={validated && !form.date ? 'ກະລຸນາລະບຸວັນທີ' : null}
+                >
+                  <div className="relative">
+                    <input
+                      type="date"
+                      required
+                      value={form.docDate || form.date}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setForm((prev) => ({ ...prev, docDate: val, date: val }));
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                </Field>
+              </div>
+            </>
+          )}
+
+          {/* Row 3: Organization/Sender/Recipient */}
           <Field
             label={
               form.type === 'in'
-                ? 'ຈາກ (ໜ່ວຍງານ / ບຸກຄົນພາຍນອກ / ສ່ວນລັດຖະກອນຜູ້ສົ່ງ)'
-                : 'ເຖິງ (ໜ່ວຍງານ / ບຸກຄົນ / ຜູ້ຮັບປາຍທາງ)'
+                ? 'ມາຈາກພາກສ່ວນ'
+                : 'ຫາພາກສ່ວນ'
             }
             required
             error={validated && !form.org.trim() ? 'ກະລຸນາລະບຸໜ່ວຍງານຫຼືບຸກຄົນ' : null}
@@ -262,7 +435,7 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
             />
           </Field>
 
-          {/* Row 3: Subject */}
+          {/* Row 4: Subject */}
           <Field
             label="ຫົວຂໍ້ເອກະສານ"
             required
@@ -278,8 +451,8 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
             />
           </Field>
 
-          {/* Row 4: Category & Status */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Row 5: Category, Urgency & Status */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field label="ປະເພດເອກະສານ">
               <select
                 value={form.category}
@@ -289,6 +462,20 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
                 {CATEGORY_OPTIONS.map((c) => (
                   <option key={c} value={c}>
                     {c}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="ລະດັບຄວາມຮີບດ່ວນ">
+              <select
+                value={form.urgency || 'normal'}
+                onChange={(e) => setField('urgency', e.target.value)}
+                className={inputClass}
+              >
+                {URGENCY_LEVELS.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.label}
                   </option>
                 ))}
               </select>

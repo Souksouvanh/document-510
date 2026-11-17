@@ -181,11 +181,16 @@ export function statusBadge(status) {
 
 
 export function downloadCSV(rows, filename) {
-    const header = ['ເລກທີ່ລົງທະບຽນ', 'ປະເພດ', 'ວັນທີ', 'ໜ່ວຍງານ/ຜູ້ຮັບ-ສົ່ງ', 'ເລື່ອງ', 'ໝວດໝູ່', 'ສະຖານະ', 'ກຳນົດຕອບກັບ', 'ໝາຍເຫດ'];
+    const header = ['ເລກທີລົງທະບຽນ', 'ເລກທີເອກະສານເຂົ້າ', 'ເລກທີເອກະສານ', 'ລົງວັນທີ', 'ລົງລາຍເຊັນ', 'ສຳເນົາ/ບໍ່ສຳເນົາ', 'ປະເພດ', 'ວັນທີຮັບ/ວັນທີອອກ', 'ໜ່ວຍງານ/ຜູ້ຮັບ-ສົ່ງ', 'ເລື່ອງ', 'ໝວດໝູ່', 'ສະຖານະ', 'ກຳນົດຕອບກັບ', 'ໝາຍເຫດ'];
     const lines = [header.join(',')];
     rows.forEach((r) => {
         const cells = [
             r.docNumber,
+            r.incomingNo || '',
+            r.docCode || '',
+            r.docDate ? formatThaiDate(r.docDate) : '',
+            r.signer || '',
+            r.copyType || 'ບໍ່ສຳເນົາ',
             r.type === 'in' ? 'ຂາເຂົ້າ' : 'ຂາອອກ',
             formatThaiDate(r.date),
             r.org,

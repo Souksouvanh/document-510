@@ -12,16 +12,30 @@ const inputCls =
 
 const labelCls = 'block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1';
 
-function Modal({ title, onClose, children }) {
+function Modal({ title, onClose, busy = false, children }) {
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key === 'Escape' && !busy) onClose?.();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose, busy]);
+
     return (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+        <div
+            onClick={(e) => {
+                if (e.target === e.currentTarget && !busy) onClose?.();
+            }}
+            className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
+        >
             <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl">
                 <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-slate-800">
                     <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h2>
                     <button
                         type="button"
+                        disabled={busy}
                         onClick={onClose}
-                        className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-40"
                     >
                         <X size={16} />
                     </button>
@@ -54,7 +68,7 @@ function AddUserModal({ onClose, onCreated, onToast }) {
     }
 
     return (
-        <Modal title="ເພີ່ມຜູ້ໃຊ້" onClose={onClose}>
+        <Modal title="ເພີ່ມຜູ້ໃຊ້" onClose={onClose} busy={saving}>
             <div>
                 <label className={labelCls}>ຊື່ຜູ້ໃຊ້ (ສຳລັບເຂົ້າສູ່ລະບົບ)</label>
                 <input className={inputCls} value={form.username} onChange={set('username')} autoFocus />
@@ -75,7 +89,7 @@ function AddUserModal({ onClose, onCreated, onToast }) {
                 </select>
             </div>
             <div className="flex justify-end gap-2 pt-1">
-                <Btn variant="secondary" size="sm" onClick={onClose}>ຍົກເລີກ</Btn>
+                <Btn variant="secondary" size="sm" onClick={onClose} disabled={saving}>ຍົກເລີກ</Btn>
                 <Btn variant="primary" size="sm" onClick={saving ? undefined : submit} disabled={saving}>
                     {saving ? 'ກຳລັງບັນທຶກ...' : 'ບັນທຶກ'}
                 </Btn>
@@ -103,7 +117,7 @@ function ResetPasswordModal({ user, onClose, onToast }) {
     }
 
     return (
-        <Modal title={`ຕັ້ງລະຫັດຜ່ານໃໝ່: ${user.username}`} onClose={onClose}>
+        <Modal title={`ຕັ້ງລະຫັດຜ່ານໃໝ່: ${user.username}`} onClose={onClose} busy={saving}>
             <div>
                 <label className={labelCls}>ລະຫັດຜ່ານໃໝ່ (ຢ່າງໜ້ອຍ 8 ຕົວ)</label>
                 <input
@@ -115,8 +129,8 @@ function ResetPasswordModal({ user, onClose, onToast }) {
                 />
             </div>
             <div className="flex justify-end gap-2 pt-1">
-                <Btn variant="secondary" size="sm" onClick={onClose}>ຍົກເລີກ</Btn>
-                <Btn variant="primary" size="sm" onClick={saving ? undefined : submit}>
+                <Btn variant="secondary" size="sm" onClick={onClose} disabled={saving}>ຍົກເລີກ</Btn>
+                <Btn variant="primary" size="sm" onClick={saving ? undefined : submit} disabled={saving}>
                     {saving ? 'ກຳລັງບັນທຶກ...' : 'ບັນທຶກ'}
                 </Btn>
             </div>

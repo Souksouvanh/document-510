@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getAuditLogs } from "../api.js";
+import { todayISO } from "../documentData.js";
 const PAGE_SIZE = 25;
 
 const ACTIONS = ["CREATE", "UPDATE", "DELETE", "LOGIN"];
@@ -51,14 +52,15 @@ export default function AuditPage() {
 
     // Wait until typing stops before searching
     useEffect(() => {
-        const t = setTimeout(() => setQ(search.trim()), 300);
+        const trimmed = search.trim();
+        const t = setTimeout(() => {
+            setQ((prev) => {
+                if (prev !== trimmed) setPage(1);
+                return trimmed;
+            });
+        }, 300);
         return () => clearTimeout(t);
     }, [search]);
-
-    // Go back to page 1 whenever a filter changes
-    useEffect(() => {
-        setPage(1);
-    }, [q, action, entity, from, to]);
 
     const [reloadKey, setReloadKey] = useState(0);
 
@@ -101,6 +103,7 @@ export default function AuditPage() {
         setEntity("");
         setFrom("");
         setTo("");
+        setPage(1);
     };
 
     const th =
@@ -139,7 +142,7 @@ export default function AuditPage() {
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = `audit_log_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.download = `audit_log_${todayISO()}.csv`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -161,7 +164,14 @@ export default function AuditPage() {
                     placeholder="ຄົ້ນຫາຜູ້ໃຊ້ ຫຼື ລາຍລະອຽດ"
                     className={`${field} min-w-[220px]`}
                 />
-                <select value={action} onChange={(e) => setAction(e.target.value)} className={field}>
+                <select
+                    value={action}
+                    onChange={(e) => {
+                        setAction(e.target.value);
+                        setPage(1);
+                    }}
+                    className={field}
+                >
                     <option value="">ທຸກການກະທຳ</option>
                     {ACTIONS.map((a) => (
                         <option key={a} value={a}>
@@ -169,7 +179,14 @@ export default function AuditPage() {
                         </option>
                     ))}
                 </select>
-                <select value={entity} onChange={(e) => setEntity(e.target.value)} className={field}>
+                <select
+                    value={entity}
+                    onChange={(e) => {
+                        setEntity(e.target.value);
+                        setPage(1);
+                    }}
+                    className={field}
+                >
                     <option value="">ທຸກປະເພດ</option>
                     {ENTITIES.map((a) => (
                         <option key={a} value={a}>
@@ -179,11 +196,27 @@ export default function AuditPage() {
                 </select>
                 <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                     ຈາກ
-                    <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={field} />
+                    <input
+                        type="date"
+                        value={from}
+                        onChange={(e) => {
+                            setFrom(e.target.value);
+                            setPage(1);
+                        }}
+                        className={field}
+                    />
                 </label>
                 <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                     ເຖິງ
-                    <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={field} />
+                    <input
+                        type="date"
+                        value={to}
+                        onChange={(e) => {
+                            setTo(e.target.value);
+                            setPage(1);
+                        }}
+                        className={field}
+                    />
                 </label>
                 {hasFilters && (
                     <button type="button" onClick={clearFilters} className={btn}>

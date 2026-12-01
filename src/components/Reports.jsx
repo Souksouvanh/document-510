@@ -1,28 +1,47 @@
-﻿import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Download,
   Printer,
   Inbox,
   Send,
-  CheckCircle2,
+  Building,
+  Users,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   THAI_MONTHS_SHORT,
   toBE,
   downloadCSV,
+  downloadExcel,
+  todayISO,
 } from '../documentData.js';
 import { Btn } from './ui.jsx';
 
 export default function Reports({ documents }) {
-  const selectedYear = new Date().getFullYear();
-  const beYear = toBE(selectedYear);
+  const currentYear = new Date().getFullYear();
+  const [selectedYear, setSelectedYear] = useState(String(currentYear));
 
-  // Filter documents by year
+  // Available years from documents + current year
+  const availableYears = useMemo(() => {
+    const years = new Set([currentYear]);
+    documents.forEach((d) => {
+      if (!d.date) return;
+      const y = new Date(d.date + 'T00:00:00').getFullYear();
+      if (!Number.isNaN(y)) years.add(y);
+    });
+    return Array.from(years).sort((a, b) => b - a);
+  }, [documents, currentYear]);
+
+  const yearLabel = selectedYear === 'all' ? 'ທຸກປີ' : `ປີ ${toBE(Number(selectedYear))}`;
+
+  // Filter documents by selected year
   const yearDocs = useMemo(() => {
+    if (selectedYear === 'all') return documents;
+    const targetYear = Number(selectedYear);
     return documents.filter((d) => {
       if (!d.date) return false;
       const dt = new Date(d.date + 'T00:00:00');
-      return dt.getFullYear() === selectedYear;
+      return dt.getFullYear() === targetYear;
     });
   }, [documents, selectedYear]);
 
@@ -37,6 +56,7 @@ export default function Reports({ documents }) {
     }));
 
     yearDocs.forEach((d) => {
+      if (!d.date) return;
       const dt = new Date(d.date + 'T00:00:00');
       const mIdx = dt.getMonth();
       if (arr[mIdx]) {
@@ -55,7 +75,7 @@ export default function Reports({ documents }) {
   const byCategory = useMemo(() => {
     const map = {};
     yearDocs.forEach((d) => {
-      const cat = d.category || 'อื่นๆ';
+      const cat = d.category || 'ອື່ນໆ';
       if (!map[cat]) map[cat] = { in: 0, out: 0, total: 0 };
       if (d.type === 'in') map[cat].in++;
       else map[cat].out++;
@@ -65,14 +85,37 @@ export default function Reports({ documents }) {
     return Object.entries(map).sort((a, b) => b[1].total - a[1].total);
   }, [yearDocs]);
 
+  // Department (assignedTo) distribution for incoming docs
+  const byDepartment = useMemo(() => {
+    const map = {};
+    yearDocs
+      .filter((d) => d.type === 'in' && d.assignedTo)
+      .forEach((d) => {
+        const dept = d.assignedTo;
+        map[dept] = (map[dept] || 0) + 1;
+      });
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+  }, [yearDocs]);
+
+  // Top organizations
+  const topOrgs = useMemo(() => {
+    const map = {};
+    yearDocs
+      .filter((d) => d.org)
+      .forEach((d) => {
+        if (!map[d.org]) map[d.org] = { in: 0, out: 0, total: 0 };
+        if (d.type === 'in') map[d.org].in++;
+        else map[d.org].out++;
+        map[d.org].total++;
+      });
+    return Object.entries(map)
+      .sort((a, b) => b[1].total - a[1].total)
+      .slice(0, 8);
+  }, [yearDocs]);
+
   // Overall metrics
   const totalIn = yearDocs.filter((d) => d.type === 'in').length;
   const totalOut = yearDocs.filter((d) => d.type === 'out').length;
-  const totalCompleted = yearDocs.filter(
-    (d) => d.status === 'ດຳເນີນການແລ້ວ' || d.status === 'ສົ່ງແລ້ວ' || d.status === 'ປິດເລື່ອງ'
-  ).length;
-  const completionRate =
-    yearDocs.length > 0 ? Math.round((totalCompleted / yearDocs.length) * 100) : 0;
 
   const handlePrint = () => {
     window.print();
@@ -90,17 +133,42 @@ export default function Reports({ documents }) {
               ລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ-ຂາອອກ
             </h2>
             <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-green-100 dark:bg-green-950/60 text-green-800 dark:text-green-300">
-              ປີ {beYear}
+              {yearLabel}
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            ລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ-ຂາອອກ, ອັດຕາການເຮັດວຽກ ແລະ ຈຳແນກປະເພດເອກະສານຕາມໝວດໝູ່
+            ລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ-ຂາອອກ ແລະ ຈຳແນກປະເພດເອກະສານຕາມໝວດໝູ່
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:border-green-600 cursor-pointer"
+          >
+            <option value="all">ທຸກປີ ({documents.length})</option>
+            {availableYears.map((y) => (
+              <option key={y} value={String(y)}>
+                ປີ {toBE(y)}
+              </option>
+            ))}
+          </select>
           <Btn variant="secondary" size="sm" onClick={handlePrint}>
             <Printer size={14} /> ພິມລາຍງານ
+          </Btn>
+          <Btn
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              downloadExcel(
+                yearDocs,
+                `ລາຍງານສະຖິຕິເອກະສານ_${yearLabel}_${todayISO()}.xlsx`,
+                { title: `ລາຍງານສະຖິຕິເອກະສານ (${yearLabel})`, splitByType: true }
+              )
+            }
+          >
+            <FileSpreadsheet size={14} className="text-green-700 dark:text-green-400" /> ສົ່ງອອກ Excel (.xlsx)
           </Btn>
           <Btn
             variant="primary"
@@ -108,11 +176,11 @@ export default function Reports({ documents }) {
             onClick={() =>
               downloadCSV(
                 yearDocs,
-                `ລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ-ຂາອອກ_${beYear}_${new Date().toISOString().slice(0, 10)}.csv`
+                `ລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ-ຂາອອກ_${yearLabel}_${todayISO()}.csv`
               )
             }
           >
-            <Download size={14} /> ສົ່ງອອກ CSV ທັງໝົດ
+            <Download size={14} /> ສົ່ງອອກ CSV
           </Btn>
         </div>
       </div>
@@ -120,7 +188,7 @@ export default function Reports({ documents }) {
       {/* ==================================================================
           KPI SUMMARY TILES
           ================================================================== */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid lg:grid-cols-3 gap-6">
         <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
           <span className="text-xs text-slate-500 dark:text-slate-400">ເອກະສານທັງໝົດໃນປີ</span>
           <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1 font-mono-num">
@@ -152,18 +220,6 @@ export default function Reports({ documents }) {
             {yearDocs.length > 0 ? Math.round((totalOut / yearDocs.length) * 100) : 0}% ຂອງທັງໝົດ
           </span>
         </div>
-
-        <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
-          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
-            <CheckCircle2 size={13} /> ອັດຕາການເຮັດວຽກ
-          </span>
-          <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 font-mono-num">
-            {completionRate}%
-          </div>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">
-            ດຳເນີນການແລ້ວ/ປິດເລື່ອງແລ້ວ {totalCompleted} ສະບັບ
-          </span>
-        </div>
       </div>
 
       {/* ==================================================================
@@ -173,10 +229,10 @@ export default function Reports({ documents }) {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
           <div>
             <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 font-thai">
-              ສະຖະຕິເອກະສານແຕ່ລະເດືອນ ປະຈຳປີ {beYear}
+              ສະຖິຕິເອກະສານແຕ່ລະເດືອນ ({yearLabel})
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              ສະຖະຕິເອກະສານຂາເຂົ້າ-ຂາອອກແຕ່ລະເດືອນ
+              ສະຖິຕິເອກະສານຂາເຂົ້າ-ຂາອອກແຕ່ລະເດືອນ
             </p>
           </div>
 
@@ -292,6 +348,64 @@ export default function Reports({ documents }) {
             })}
           </div>
         )}
+      </div>
+
+      {/* ==================================================================
+          DEPARTMENT & TOP ORGANIZATIONS SUMMARY
+          ================================================================== */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        <div className="p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
+          <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 font-thai flex items-center gap-2 mb-1">
+            <Users size={17} className="text-green-700 dark:text-green-500" />
+            ສະຖິຕິຕາມພະແນກຮັບຜິດຊອບ (ຂາເຂົ້າ)
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+            ຈຳນວນເອກະສານທີ່ມອບໃຫ້ແຕ່ລະພະແນກ ({yearLabel})
+          </p>
+          {byDepartment.length === 0 ? (
+            <p className="text-sm py-6 text-center text-slate-400">ຍັງບໍ່ມີຂໍ້ມູນການມອບໝາຍພະແນກ</p>
+          ) : (
+            <div className="space-y-2.5">
+              {byDepartment.map(([dept, count]) => (
+                <div key={dept} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/80 last:border-0">
+                  <span className="font-medium text-slate-800 dark:text-slate-200 truncate pr-2">{dept}</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-green-50 dark:bg-green-950/50 text-green-800 dark:text-green-300 font-semibold font-mono-num shrink-0">
+                    {count} ສະບັບ
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
+          <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 font-thai flex items-center gap-2 mb-1">
+            <Building size={17} className="text-blue-600 dark:text-blue-400" />
+            ພາກສ່ວນທີ່ຕິດຕໍ່ຫຼາຍສຸດ (Top 8)
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+            ສະຫຼຸບຈຳນວນເອກະສານຕາມກົມກອງ / ພາກສ່ວນ ({yearLabel})
+          </p>
+          {topOrgs.length === 0 ? (
+            <p className="text-sm py-6 text-center text-slate-400">ຍັງບໍ່ມີຂໍ້ມູນ</p>
+          ) : (
+            <div className="space-y-2.5">
+              {topOrgs.map(([orgName, val]) => (
+                <div key={orgName} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/80 last:border-0">
+                  <span className="font-medium text-slate-800 dark:text-slate-200 truncate pr-2">{orgName}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-green-700 dark:text-green-500">ເຂົ້າ {val.in}</span>
+                    <span className="text-slate-300 dark:text-slate-700">|</span>
+                    <span className="text-red-600 dark:text-red-400">ອອກ {val.out}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold font-mono-num">
+                      {val.total}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

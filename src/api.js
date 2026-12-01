@@ -102,6 +102,10 @@ export const deleteDocument = (id) =>
 export const nextCounter = async (type, year) =>
     (await request(`/counters/${type}/${year}/next`, { method: "POST" })).value;
 
+// Peek next number WITHOUT incrementing the counter
+export const peekCounter = async (type, year) =>
+    (await request(`/counters/${type}/${year}/peek`)).value;
+
 export const setCounter = (type, year, value) =>
     request(`/counters/${type}/${year}`, { method: "PUT", body: JSON.stringify({ value }) });
 

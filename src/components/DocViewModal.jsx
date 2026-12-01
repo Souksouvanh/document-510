@@ -1,37 +1,43 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  FileText,
   X,
   Trash2,
   Pencil,
   Printer,
-  Download,
 } from 'lucide-react';
 import {
+  DEFAULT_SETTINGS,
+  URGENCY_LEVELS,
   formatThaiDate,
-  daysUntil,
-  STATUS_IN,
-  STATUS_OUT,
 } from '../documentData.js';
 import { Badge, Btn, SealMark } from './ui.jsx';
 import AttachmentPreview from './AttachmentPreview.jsx';
 import DocHistory from "./DocHistory";
 
 
-export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusChange, canDelete }) {
+export default function DocViewModal({
+  doc,
+  orgName = DEFAULT_SETTINGS.orgName,
+  onClose,
+  onEdit,
+  onDelete,
+  canDelete,
+}) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isIncoming = doc.type === 'in';
-  const dleft = doc.dueDate ? daysUntil(doc.dueDate) : null;
-  const isOverdue = isIncoming && doc.status === 'ລໍຖ້າດຳເນີນການ' && dleft !== null && dleft < 0;
+  const urgencyMeta =
+    URGENCY_LEVELS.find((u) => u.id === (doc.urgency || 'normal')) || URGENCY_LEVELS[0];
 
-  const handlePrint = () => {
-    window.print();
-  };
-
-  const statuses = isIncoming ? STATUS_IN : STATUS_OUT;
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto print-modal-root">
       {/* Backdrop */}
       <div
         onClick={onClose}
@@ -39,8 +45,8 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
       />
 
       {/* Modal Dialog */}
-      <div className="relative w-full max-w-2xl rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden z-10 animate-in flex flex-col max-h-[92vh]">
-        {/* Modal Toolbar (hidden in print) */}
+      <div className="relative w-full max-w-2xl rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden z-10 animate-in flex flex-col max-h-[92vh] print-modal-card">
+        {/* Modal Toolbar */}
         <div className="flex items-center justify-between px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 no-print">
           <div className="flex items-center gap-2">
             <span
@@ -53,14 +59,6 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
           </div>
 
           <div className="flex items-center gap-1.5">
-            <Btn
-              variant="secondary"
-              size="xs"
-              onClick={handlePrint}
-              title="ພິມໃບບິນການລົງທະບຽນ"
-            >
-              <Printer size={13} /> ພິມໃບບິນ
-            </Btn>
             <button
               type="button"
               onClick={onClose}
@@ -79,17 +77,17 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
               <SealMark size={48} color={isIncoming ? '#2E7D14' : '#B91C1C'} />
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 font-thai tracking-tight leading-snug">
-                  ໃບຮັບຮອງການລົງທະບຽນເອກະສານ
+                  {orgName}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  ລະບົບບໍລິຫານວຽກງານເອກະສານ
+                  ລະບົບຈັດການເອກະສານ
                 </p>
               </div>
             </div>
 
             <div className="text-right">
               <div className="tabular-nums font-semibold text-lg text-green-800 dark:text-green-500 bg-green-50 dark:bg-green-950/40 px-3 py-1 rounded-lg border border-green-200 dark:border-green-900 inline-block">
-                {isIncoming ? `ເລກທີເຂົ້າ: ${doc.incomingNo || doc.docNumber}` : `ເລກທີ: ${doc.docCode || doc.docNumber}`}
+                {isIncoming ? `ເລກທີເຂົ້າ ${doc.incomingNo || doc.docNumber}` : `ເລກທີ ${doc.docCode || doc.docNumber}`}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
                 {isIncoming ? `ວັນທີຮັບ: ${formatThaiDate(doc.date)}` : `ວັນທີ: ${formatThaiDate(doc.date)}`}
@@ -190,20 +188,24 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
                   </span>
                 </div>
               )}
-              {doc.copyType && (
+              {doc.copyType !== undefined && doc.copyType !== null && doc.copyType !== '' && (
                 <div>
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">
                     ຮູບແບບເອກະສານ:
                   </span>
-                  <span
-                    className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${
-                      doc.copyType === 'ສຳເນົາ'
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
-                        : 'bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300 border border-green-300 dark:border-green-800'
-                    }`}
-                  >
-                    {doc.copyType}
-                  </span>
+                  {(() => {
+                    const isCopy = doc.copyType === 1 || doc.copyType === '1' || doc.copyType === 'ສຳເນົາ';
+                    return (
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${isCopy
+                            ? 'bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300 border border-green-300 dark:border-green-800'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
+                          }`}
+                      >
+                        {isCopy ? 'ສຳເນົາ' : 'ບໍ່ສຳເນົາ'}
+                      </span>
+                    );
+                  })()}
                 </div>
               )}
               <div>
@@ -230,59 +232,25 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
                   {doc.category || '-'}
                 </span>
               </div>
-              {doc.dueDate && (
-                <div>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
-                    ກຳນົດຕອບກັບ / ປິດເລື້ອງ:
-                  </span>
-                  <span
-                    className={`font-semibold ${isOverdue
-                      ? 'text-red-600 dark:text-red-400'
-                      : 'text-slate-700 dark:text-slate-300'
-                      }`}
-                  >
-                    {formatThaiDate(doc.dueDate)}
-                    {dleft !== null && (
-                      <span className="text-xs font-normal ml-1.5 opacity-80">
-                        ({dleft < 0 ? `ເກີນ ${-dleft} ມື້` : `ເຫຼືອ ${dleft} ມື້`})
-                      </span>
-                    )}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Status & Quick Status Switcher (no-print) */}
-          <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <span className="text-xs text-slate-400 block mb-1">ສະຖານະປັດຈຸບັນ</span>
-                <Badge status={doc.status} size="sm" dot />
+                <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                  ລະດັບຄວາມຮີບດ່ວນ:
+                </span>
+                <Badge
+                  variant={
+                    urgencyMeta.color === 'gold'
+                      ? 'gold'
+                      : urgencyMeta.color === 'seal'
+                        ? 'seal'
+                        : 'slate'
+                  }
+                  size="xs"
+                  dot
+                  className="mt-0.5"
+                >
+                  {urgencyMeta.label}
+                </Badge>
               </div>
-
-              {onStatusChange && (
-                <div className="no-print">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
-                    ປ່ຽນສະຖານະຢ່າງວ່ອງໄວ:
-                  </span>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {statuses.map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => onStatusChange(doc, st)}
-                        className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${doc.status === st
-                          ? 'bg-green-700 text-white shadow-xs'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-                          }`}
-                      >
-                        {st}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -290,7 +258,7 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
           {doc.notes && (
             <div>
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                ຫມາຍເຫດ
+                ໝາຍເຫດ
               </span>
               <div className="mt-1 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
                 {doc.notes}
@@ -359,6 +327,9 @@ export default function DocViewModal({ doc, onClose, onEdit, onDelete, onStatusC
           )}
 
           <div className="flex items-center gap-2">
+            <Btn variant="secondary" size="sm" onClick={() => window.print()}>
+              <Printer size={14} /> ພິມໃບລົງທະບຽນ
+            </Btn>
             <Btn variant="secondary" size="sm" onClick={onClose}>
               ປິດ
             </Btn>

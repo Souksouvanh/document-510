@@ -25,19 +25,30 @@ function AttachmentPreview({ doc }) {
 
     useEffect(() => {
         if (!doc.fileData) return;
+        let cancelled = false;
         let url;
-        try {
-            url = dataUrlToBlobUrl(doc.fileData);
-            setBlobUrl(url);
-            // ถ้าเป็นไฟล์ข้อความ ให้อ่านเนื้อหามาแสดง
-            if (isText) {
-                fetch(url).then(r => r.text()).then(setTextContent);
+        Promise.resolve().then(() => {
+            if (cancelled) return;
+            try {
+                url = dataUrlToBlobUrl(doc.fileData);
+                setBlobUrl(url);
+                // ถ้าเป็นไฟล์ข้อความ ให้อ่านเนื้อหามาแสดง
+                if (isText) {
+                    fetch(url)
+                        .then((r) => r.text())
+                        .then((txt) => {
+                            if (!cancelled) setTextContent(txt);
+                        });
+                }
+            } catch (e) {
+                console.error('Preview failed', e);
             }
-        } catch (e) {
-            console.error('Preview failed', e);
-        }
+        });
         // ล้าง Blob URL เมื่อ component ถูกถอดออก เพื่อไม่ให้กินหน่วยความจำ
-        return () => url && URL.revokeObjectURL(url);
+        return () => {
+            cancelled = true;
+            if (url) URL.revokeObjectURL(url);
+        };
     }, [doc.fileData, isText]);
 
     if (!doc.fileData) return null;

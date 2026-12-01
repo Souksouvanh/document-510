@@ -58,6 +58,76 @@ export const CATEGORY_OPTIONS = [
     'ໃບເບີກຈ່າຍ',
 ];
 
+export const DEPARTMENT_OPTIONS = [
+    'ຫ້ອງການກົມ',
+    'ພະແນກການເມືອງ',
+    'ພະແນກພະລາ',
+    'ພະແນກໂທລະສັບ',
+    'ພະແນກຄຸ້ມຄອງລະບົບຄອມພິວເຕີ',
+    'ພະແນກເຕັກນິກ',
+    'ພະແນກວິທະຍຸ',
+    'ພະແນກເສນາ',
+    'ພະແນກຮັບ-ສົ່ງ',
+];
+
+export const INTERNAL_ORG_OPTIONS = [
+    'ກົມໃຫຍ່ການເມືອງ',
+    'ກົມໃຫຍ່ຕໍາຫຼວດ',
+    'ກົມໃຫຍ່ສັນຕິບານ',
+    'ກົມໃຫຍ່ພະລາທິການ',
+    'ກົມຕໍາຫຼວດຄຸມຂັງ-ດັດສ້າງ',
+    'ກົມ 504',
+    'ກົມຄຸ້ມຄອງສໍາມະໂນຄົວ ແລະ ກໍ່ສ້າງຮາກຖານ',
+    'ກົມຄົ້ນຄວ້າວິທະຍາສາດ ແລະ ປະຫວັດສາດ',
+    'ກອງບັນຊາການປ້ອງກັນທີ່ຕັ້ງ',
+    'ກອງບັນຊາການປ້ອງກັນສູນກາງ',
+    'ກອງບັນຊາການປ້ອງກັນເຄື່ອນທີ່',
+    'ວິທະຍາຄານການເມືອງ ປກສ',
+    'ວິທະຍາຄານຕໍາຫຼວດປະຊາຊົນ',
+    'ວິທະຍາຄານສັນຕິບານປະຊາຊົນ',
+    'ປກສ ນະຄອນຫຼວງວຽງຈັນ',
+    'ປກສ ຜົ້ງສາລີ',
+    'ປກສ ຫຼວງນໍ້າທາ',
+    'ປກສ ອຸດົມໄຊ',
+    'ປກສ ບໍ່ແກ້ວ',
+    'ປກສ ຫຼວງພະບາງ',
+    'ປກສ ຫົວພັນ',
+    'ປກສ ໄຊຍະບູລີ',
+    'ປກສ ຊຽງຂວາງ',
+    'ປກສ ໄຊສົມບູນ',
+    'ປກສ ແຂວງວຽງຈັນ',
+    'ປກສ ບໍລິຄໍາໄຊ',
+    'ປກສ ຄໍາມ່ວນ',
+    'ປກສ ສະຫວັນນະເຂດ',
+    'ປກສ ສາລະວັນ',
+    'ປກສ ເຊກອງ',
+    'ປກສ ຈໍາປາສັກ',
+    'ປກສ ອັດຕະປື',
+
+];
+
+export const EXTERNAL_ORG_SUGGESTIONS = [
+    'ຫ້ອງວ່າການກະຊວງ ປກສ',
+    'ກະຊວງເຕັກໂນໂລຊີ ແລະ ການສື່ສານ',
+    'ກະຊວງການເງິນ',
+    'ກະຊວງປ້ອງກັນປະເທດ',
+    'ກະຊວງພາຍໃນ',
+    'ຫ້ອງວ່າການສຳນັກງານນາຍົກລັດຖະມົນຕີ',
+];
+
+export const OUTGOING_PREFIX_OPTIONS = [
+    'ສສ',
+    'ຫກ',
+    'ກມ',
+    'ພລ',
+    'ທລສ',
+    'ຄບພ',
+    'ຕນ',
+    'ວທຍ',
+    'ສນ',
+    'ຮສ',
+];
+
 export const STATUS_IN = ['ລໍຖ້າດຳເນີນການ', 'ດຳເນີນການແລ້ວ', 'ປິດເລື່ອງ'];
 export const STATUS_OUT = ['ຮ່າງ', 'ສົ່ງແລ້ວ', 'ປິດເລື່ອງ'];
 
@@ -73,14 +143,43 @@ export const DEFAULT_SETTINGS = {
     department: 'ພະແນກຄຸ້ມຄອງລະບົບຄອມພິວເຕີ',
     prefixIn: 'ສສ',
     prefixOut: 'ຄບພ',
+    outgoingPrefixes: [...OUTGOING_PREFIX_OPTIONS],
     digits: 3,
+    digitsIn: 3,
+    digitsOut: 3,
     yearFormat: 'be',
     defaultUrgency: 'normal',
 };
 
 export const toBE = (y) => y
 export const pad = (n, d) => String(n).padStart(d, '0');
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+
+export function getOutgoingPrefixes(settings) {
+    const raw = Array.isArray(settings?.outgoingPrefixes) ? settings.outgoingPrefixes : [];
+    const cleaned = Array.from(
+        new Set(
+            raw
+                .map((p) => String(p || '').trim().replace(/^\/+/, ''))
+                .filter(Boolean)
+        )
+    );
+    return cleaned.length > 0 ? cleaned : [...OUTGOING_PREFIX_OPTIONS];
+}
+
+export function getDigitsForType(settings, type) {
+    const raw = type === 'in'
+        ? (settings?.digitsIn ?? settings?.digits)
+        : (settings?.digitsOut ?? settings?.digits);
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) && n >= 1 ? Math.min(6, n) : 3;
+}
+
+export function formatDocNumber(num, prefix, digits = 3) {
+    return `${pad(num, digits)}/${prefix}`;
+}
+export const toLocalISO = (d = new Date()) =>
+    `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`;
+export const todayISO = () => toLocalISO(new Date());
 
 export function formatThaiDate(iso, withTime = false) {
     if (!iso) return '-';
@@ -213,6 +312,83 @@ export function downloadCSV(rows, filename) {
     URL.revokeObjectURL(url);
 }
 
+export async function downloadExcel(rows, filename, { title = 'ປື້ມຕິດຕາມເອກະສານ', splitByType = false } = {}) {
+    const XLSX = await import('xlsx');
+    const headers = [
+        'ລ/ດ',
+        'ປະເພດ',
+        'ເລກທີລົງທະບຽນ',
+        'ເລກທີເອກະສານ',
+        'ລົງວັນທີ',
+        'ວັນທີຮັບ/ອອກ',
+        'ພາກສ່ວນ',
+        'ຫົວຂໍ້ເອກະສານ',
+        'ໝວດໝູ່',
+        'ຮູບແບບ',
+        'ລົງລາຍເຊັນ',
+        'ມອບໃຫ້ພະແນກ',
+        'ຊື່ເຊັນຮັບ',
+        'ໝາຍເຫດ',
+    ];
+
+    const buildSheet = (list, sheetTitle) => {
+        const aoa = [
+            ['ກົມສື່ສານ ປ້ອງກັນຄວາມສະຫງົບ'],
+            [sheetTitle],
+            [`ວັນທີສົ່ງອອກ: ${formatThaiDate(todayISO())} (ທັງໝົດ ${list.length} ສະບັບ)`],
+            [],
+            headers,
+            ...list.map((r, idx) => [
+                idx + 1,
+                r.type === 'in' ? 'ຂາເຂົ້າ' : 'ຂາອອກ',
+                r.type === 'in' ? (r.incomingNo || r.docNumber || '') : (r.outgoingNo || r.docNumber || ''),
+                r.docCode || '',
+                r.docDate ? formatThaiDateShort(r.docDate) : '',
+                r.date ? formatThaiDateShort(r.date) : '',
+                r.org || '',
+                r.subject || '',
+                r.category || '',
+                (r.copyType === 1 || r.copyType === '1' || r.copyType === 'ສຳເນົາ') ? 'ສຳເນົາ' : 'ບໍ່ສຳເນົາ',
+                r.signer || '',
+                r.assignedTo || '',
+                r.receiverName || '',
+                r.notes || '',
+            ]),
+        ];
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!cols'] = [
+            { wch: 6 },
+            { wch: 10 },
+            { wch: 16 },
+            { wch: 16 },
+            { wch: 14 },
+            { wch: 14 },
+            { wch: 26 },
+            { wch: 42 },
+            { wch: 18 },
+            { wch: 12 },
+            { wch: 20 },
+            { wch: 24 },
+            { wch: 16 },
+            { wch: 25 },
+        ];
+        return ws;
+    };
+
+    const wb = XLSX.utils.book_new();
+    if (splitByType) {
+        const inRows = rows.filter((r) => r.type === 'in');
+        const outRows = rows.filter((r) => r.type === 'out');
+        XLSX.utils.book_append_sheet(wb, buildSheet(inRows, `${title} - ຂາເຂົ້າ`), 'ຂາເຂົ້າ');
+        XLSX.utils.book_append_sheet(wb, buildSheet(outRows, `${title} - ຂາອອກ`), 'ຂາອອກ');
+    } else {
+        XLSX.utils.book_append_sheet(wb, buildSheet(rows, title), 'ລາຍການເອກະສານ');
+    }
+
+    XLSX.writeFile(wb, filename || `document_registry_${todayISO()}.xlsx`);
+}
+
 // --------------------------------------------------------------------------
 // STORAGE ABSTRACTION LAYER (window.storage with localStorage fallback)
 // --------------------------------------------------------------------------
@@ -292,14 +468,14 @@ export async function sList(prefix) {
 
 export function getSampleSeedDocuments() {
     const year = new Date().getFullYear();
-    const be = toBE(year);
+    const _be = toBE(year);
     const now = new Date();
 
     // Helper date offset
     const offsetDays = (days) => {
         const d = new Date(now);
         d.setDate(d.getDate() + days);
-        return d.toISOString().slice(0, 10);
+        return toLocalISO(d);
     };
 
     return [
@@ -421,7 +597,7 @@ export async function seedSampleData() {
         await sSet(`doc:${doc.id}`, JSON.stringify(doc));
     }
     const year = new Date().getFullYear();
-    const be = toBE(year);
+    const _be = toBE(year);
     await sSet(`meta:counter:in:${be}`, '5');
     await sSet(`meta:counter:out:${be}`, '3');
     return samples;

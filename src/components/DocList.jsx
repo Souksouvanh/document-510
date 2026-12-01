@@ -1,68 +1,65 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   Search,
   Download,
   FileText,
-  AlertTriangle,
   ChevronRight,
+  ChevronLeft,
   Plus,
   LayoutGrid,
   List as ListIcon,
   Calendar,
   Building,
-  Clock,
   Send,
   Inbox,
   Paperclip,
   Upload,
+  Trash2,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
-  STATUS_IN,
-  STATUS_OUT,
   CATEGORY_OPTIONS,
-  daysUntil,
+  DEPARTMENT_OPTIONS,
+  URGENCY_LEVELS,
   formatThaiDate,
   formatThaiDateShort,
   downloadCSV,
+  downloadExcel,
+  todayISO,
 } from '../documentData.js';
-import { Badge, Btn, EmptyState } from './ui.jsx';
-import ExcelImportModal from './ExcelImportModal.jsx';
+import { Btn, EmptyState } from './ui.jsx';
+const ExcelImportModal = lazy(() => import('./ExcelImportModal.jsx'));
 
 
-export default function DocList({ type, documents, onView, onAdd, onImport }) {
+export default function DocList({ type, documents, onView, onAdd, onImport, onBulkDelete }) {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [urgencyFilter, setUrgencyFilter] = useState('all');
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'grid'
   const [sortBy, setSortBy] = useState('date_desc');
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [importOpen, setImportOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
-  const statuses = type === 'in' ? STATUS_IN : STATUS_OUT;
   const isIncoming = type === 'in';
 
   // Filter and sort documents
   const filtered = useMemo(() => {
     return documents
       .filter((d) => d.type === type)
-      .filter((d) => statusFilter === 'all' || d.status === statusFilter)
       .filter((d) => categoryFilter === 'all' || d.category === categoryFilter)
-      .filter((d) => {
-        if (urgencyFilter === 'all') return true;
-        if (urgencyFilter === 'overdue') {
-          return d.dueDate && daysUntil(d.dueDate) < 0;
-        }
-        if (urgencyFilter === 'due_soon') {
-          const days = daysUntil(d.dueDate);
-          return days !== null && days >= 0 && days <= 3;
-        }
-        return true;
-      })
+      .filter((d) => urgencyFilter === 'all' || (d.urgency || 'normal') === urgencyFilter)
+      .filter((d) => !isIncoming || deptFilter === 'all' || d.assignedTo === deptFilter)
+      .filter((d) => !dateFrom || (d.date || '') >= dateFrom)
+      .filter((d) => !dateTo || (d.date || '') <= dateTo)
       .filter((d) => {
         const q = search.trim().toLowerCase();
         if (!q) return true;
-        return [d.docNumber, d.incomingNo, d.docCode, d.signer, d.copyType, d.org, d.subject, d.category, d.notes]
+        return [d.docNumber, d.incomingNo, d.docCode, d.signer, d.copyType, d.org, d.subject, d.category, d.assignedTo, d.notes]
           .filter(Boolean)
           .join(' ')
           .toLowerCase()
@@ -73,10 +70,22 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
         if (sortBy === 'date_asc') return (a.date || '').localeCompare(b.date || '');
         if (sortBy === 'number_desc') return (b.docNumber || '').localeCompare(a.docNumber || '');
         if (sortBy === 'number_asc') return (a.docNumber || '').localeCompare(b.docNumber || '');
-        if (sortBy === 'due_asc') return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
         return 0;
       });
-  }, [documents, type, search, statusFilter, categoryFilter, urgencyFilter, sortBy]);
+  }, [documents, type, search, categoryFilter, urgencyFilter, deptFilter, dateFrom, dateTo, isIncoming, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginated = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, safePage, pageSize]);
+
+  const activeSelectedIds = useMemo(() => {
+    if (selectedIds.size === 0) return new Set();
+    const visibleIds = new Set(filtered.map((d) => d.id));
+    return new Set(Array.from(selectedIds).filter((id) => visibleIds.has(id)));
+  }, [filtered, selectedIds]);
 
   // Bulk selection handlers
   const toggleSelect = (id, e) => {
@@ -90,7 +99,7 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
   };
 
   const selectAll = () => {
-    if (selectedIds.size === filtered.length) {
+    if (activeSelectedIds.size === filtered.length) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(filtered.map((d) => d.id)));
@@ -99,11 +108,21 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
 
   const handleExportCSV = () => {
     const toExport =
-      selectedIds.size > 0
-        ? filtered.filter((d) => selectedIds.has(d.id))
+      activeSelectedIds.size > 0
+        ? filtered.filter((d) => activeSelectedIds.has(d.id))
         : filtered;
-    const filename = `${isIncoming ? 'ເອກະສານຂາເຂົ້າ' : 'ເອກະສານຂາອອກ'}_${new Date().toISOString().slice(0, 10)}.csv`;
+    const filename = `${isIncoming ? 'ເອກະສານຂາເຂົ້າ' : 'ເອກະສານຂາອອກ'}_${todayISO()}.csv`;
     downloadCSV(toExport, filename);
+  };
+
+  const handleExportExcel = () => {
+    const toExport =
+      activeSelectedIds.size > 0
+        ? filtered.filter((d) => activeSelectedIds.has(d.id))
+        : filtered;
+    const title = isIncoming ? 'ປື້ມຕິດຕາມເອກະສານຂາເຂົ້າ' : 'ປື້ມຕິດຕາມເອກະສານຂາອອກ';
+    const filename = `${title}_${todayISO()}.xlsx`;
+    downloadExcel(toExport, filename, { title });
   };
 
   return (
@@ -126,7 +145,7 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
               <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 font-thai">
                 {isIncoming ? 'ເອກະສານຂາເຂົ້າ' : 'ເອກະສານຂາອອກ'}
               </h2>
-              <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono-num">
+              <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                 {filtered.length} ສະບັບ
               </span>
             </div>
@@ -150,6 +169,32 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
               <span className="hidden sm:inline">ນຳເຂົ້າ</span> Excel/CSV
             </Btn>
           )}
+          {onBulkDelete && activeSelectedIds.size > 0 && (
+            <Btn
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                if (window.confirm(`ຕ້ອງການລົບເອກະສານທີ່ເລືອກທັງໝົດ ${activeSelectedIds.size} ສະບັບແທ້ບໍ່?`)) {
+                  onBulkDelete(Array.from(activeSelectedIds));
+                  setSelectedIds(new Set());
+                }
+              }}
+              title="ລົບເອກະສານທີ່ເລືອກທັງໝົດ"
+            >
+              <Trash2 size={14} />
+              ລົບ ({activeSelectedIds.size})
+            </Btn>
+          )}
+          <Btn
+            variant="secondary"
+            size="sm"
+            onClick={handleExportExcel}
+            title="ສົ່ງອອກລາຍການເອກະສານເປັນໄຟລ໌ Excel (.xlsx)"
+          >
+            <FileSpreadsheet size={14} className="text-green-700 dark:text-green-400" />
+            <span className="hidden sm:inline">Excel</span>
+            {activeSelectedIds.size > 0 && ` (${activeSelectedIds.size})`}
+          </Btn>
           <Btn
             variant="secondary"
             size="sm"
@@ -157,8 +202,8 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
             title="ສົ່ງອອກລາຍການເອກະສານເປັນໄຟລ໌ CSV"
           >
             <Download size={14} />
-            <span className="hidden sm:inline">ສົ່ງອອກ</span> CSV
-            {selectedIds.size > 0 && ` (${selectedIds.size})`}
+            <span className="hidden sm:inline">CSV</span>
+            {activeSelectedIds.size > 0 && ` (${activeSelectedIds.size})`}
           </Btn>
           <Btn
             variant={isIncoming ? 'primary' : 'seal'}
@@ -184,14 +229,20 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="ຄົ້ນຫາເລກທີ / ພາກສ່ວນ / ເລື່ອງ / ໝາຍເຫດ..."
               className="w-full pl-10 pr-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/20"
             />
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch('')}
+                onClick={() => {
+                  setSearch('');
+                  setPage(1);
+                }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600"
               >
                 ລ້າງ
@@ -202,7 +253,10 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
           {/* Category Filter */}
           <select
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            onChange={(e) => {
+              setCategoryFilter(e.target.value);
+              setPage(1);
+            }}
             className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm focus:outline-none focus:border-green-600"
           >
             <option value="all">ທຸກປະເພດເອກະສານ</option>
@@ -224,7 +278,6 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
               <option value="date_asc">ວັນທີ: ເກົ່າສຸດກ່ອນ</option>
               <option value="number_desc">ເລກທີ: ຫຼາຍໄປນ້ອຍ</option>
               <option value="number_asc">ເລກທີ: ນ້ອຍໄປຫຼາຍ</option>
-              {isIncoming && <option value="due_asc">ກຳນົດຕອບກັບ: ເລື້ອຍທີ່ສຸດ</option>}
             </select>
 
             {/* View Mode Toggle */}
@@ -243,7 +296,7 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                title="มุมมองการ์ด"
+                title="ມຸມມອງກາດ"
                 className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid'
                   ? 'bg-white dark:bg-slate-700 text-green-700 dark:text-green-500 shadow-2xs'
                   : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
@@ -255,64 +308,81 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
           </div>
         </div>
 
-        {/* Status Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800/80">
-          <button
-            type="button"
-            onClick={() => setStatusFilter('all')}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${statusFilter === 'all'
-              ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
-              }`}
+        {/* Secondary Filter Row: Urgency, Department (in only), Date Range */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+          <select
+            value={urgencyFilter}
+            onChange={(e) => {
+              setUrgencyFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-green-600"
           >
-            ທຸກສະຖານະ ({documents.filter((d) => d.type === type).length})
-          </button>
-          {statuses.map((st) => {
-            const count = documents.filter((d) => d.type === type && d.status === st).length;
-            const isSelected = statusFilter === st;
-            return (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${isSelected
-                  ? 'bg-green-700 text-white shadow-2xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
-              >
-                {st} ({count})
-              </button>
-            );
-          })}
+            <option value="all">ຄວາມຮີບດ່ວນ: ທັງໝົດ</option>
+            {URGENCY_LEVELS.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.label}
+              </option>
+            ))}
+          </select>
 
-          {/* Quick Urgency Filter for incoming */}
           {isIncoming && (
-            <div className="ml-auto flex items-center gap-1.5 text-xs">
-              <button
-                type="button"
-                onClick={() =>
-                  setUrgencyFilter(urgencyFilter === 'overdue' ? 'all' : 'overdue')
-                }
-                className={`px-2.5 py-1 rounded-full font-medium transition-colors cursor-pointer border ${urgencyFilter === 'overdue'
-                  ? 'bg-red-600 text-white border-red-600'
-                  : 'border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40'
-                  }`}
-              >
-                ເກີນກຳນົດ
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setUrgencyFilter(urgencyFilter === 'due_soon' ? 'all' : 'due_soon')
-                }
-                className={`px-2.5 py-1 rounded-full font-medium transition-colors cursor-pointer border ${urgencyFilter === 'due_soon'
-                  ? 'bg-amber-600 text-white border-amber-600'
-                  : 'border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-                  }`}
-              >
-                ໃກ້ກຳນົດ (3 ວັນ)
-              </button>
-            </div>
+            <select
+              value={deptFilter}
+              onChange={(e) => {
+                setDeptFilter(e.target.value);
+                setPage(1);
+              }}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-green-600"
+            >
+              <option value="all">ພະແນກຮັບຜິດຊອບ: ທັງໝົດ</option>
+              {DEPARTMENT_OPTIONS.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-400">ແຕ່ວັນທີ:</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setPage(1);
+              }}
+              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-green-600"
+            />
+            <span className="text-slate-400">ຫາ:</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setPage(1);
+              }}
+              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-green-600"
+            />
+          </div>
+
+          {(urgencyFilter !== 'all' || deptFilter !== 'all' || dateFrom || dateTo || categoryFilter !== 'all' || search) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setCategoryFilter('all');
+                setUrgencyFilter('all');
+                setDeptFilter('all');
+                setDateFrom('');
+                setDateTo('');
+                setPage(1);
+              }}
+              className="px-2.5 py-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 font-medium cursor-pointer"
+            >
+              ລ້າງຕົວກອງ
+            </button>
           )}
         </div>
       </div>
@@ -325,7 +395,7 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
           icon={FileText}
           title={`ບໍ່ພົບເອກະສານ${isIncoming ? 'ຂາເຂົ້າ' : 'ຂາອອກ'}`}
           description={
-            search || statusFilter !== 'all' || categoryFilter !== 'all'
+            search || categoryFilter !== 'all'
               ? 'ລອງປັບປ່ຽນຄຳຄົ້ນຫາ ຫຼືຕົວເລືອກສະຖານະ'
               : `ເລີ່ມຕົ້ນບັນທຶກເອກະສານ${isIncoming ? 'ຂາເຂົ້າ' : 'ຂາອອກ'}ສະບັບທຳອິດໃນລະບົບ`
           }
@@ -344,7 +414,7 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
                   <th className="w-10 px-4 py-3.5 text-center">
                     <input
                       type="checkbox"
-                      checked={selectedIds.size === filtered.length && filtered.length > 0}
+                      checked={activeSelectedIds.size === filtered.length && filtered.length > 0}
                       onChange={selectAll}
                       className="rounded border-slate-300 text-green-700 focus:ring-green-600 cursor-pointer"
                     />
@@ -354,20 +424,14 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
                   <th className="px-4 py-3.5">{isIncoming ? 'ມາຈາກພາກສ່ວນ' : 'ເຖິງພາກສ່ວນ'}</th>
                   <th className="px-4 py-3.5 min-w-[240px]">ເລື່ອງ / ລາຍລະອຽດ</th>
                   <th className="px-4 py-3.5">ໝວດໝູ່</th>
-                  <th className="px-4 py-3.5">ສະຖານະ</th>
-                  {isIncoming && <th className="px-4 py-3.5">ກຳນົດຕອບກັບ</th>}
+                  <th className="px-4 py-3.5 text-center">ຮູບແບບ</th>
                   <th className="w-16 px-4 py-3.5 text-right">ການຈັດການ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {filtered.map((doc) => {
-                  const isSelected = selectedIds.has(doc.id);
-                  const isOverdue =
-                    isIncoming &&
-                    doc.status === 'ລໍຖ້າດຳເນີນການ' &&
-                    doc.dueDate &&
-                    daysUntil(doc.dueDate) < 0;
-                  const dleft = doc.dueDate ? daysUntil(doc.dueDate) : null;
+                {paginated.map((doc) => {
+                  const isSelected = activeSelectedIds.has(doc.id);
+                  const isCopy = doc.copyType === 1 || doc.copyType === '1' || doc.copyType === 'ສຳເນົາ';
 
                   return (
                     <tr
@@ -388,11 +452,11 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span className="tabular-nums font-semibold text-xs text-green-800 dark:text-green-500 bg-green-50 dark:bg-green-950/40 px-2 py-0.5 rounded-md border border-green-200/60 dark:border-green-950/60">
-                          {isIncoming ? `ເລກທີເຂົ້າ: ${doc.incomingNo || doc.docNumber}` : `ເລກທີ: ${doc.docCode || doc.docNumber}`}
+                          {isIncoming ? `ເລກທີເຂົ້າ ${doc.incomingNo || doc.docNumber}` : `ເລກທີ ${doc.docCode || doc.docNumber}`}
                         </span>
                         {doc.docCode && isIncoming && (
                           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                            ເລກທີ: <span className="font-medium text-slate-700 dark:text-slate-300">{doc.docCode}</span>
+                            ເລກທີ <span className="font-medium text-slate-700 dark:text-slate-300">{doc.docCode}</span>
                           </div>
                         )}
                       </td>
@@ -409,11 +473,6 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          {doc.copyType === 'ສຳເນົາ' && (
-                            <span className="px-1.5 py-0.2 text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 rounded border border-amber-300 dark:border-amber-800 shrink-0">
-                              ສຳເນົາ
-                            </span>
-                          )}
                           <span className="font-medium text-slate-900 dark:text-slate-100 group-hover:text-green-700 dark:group-hover:text-green-500 transition-colors line-clamp-1">
                             {doc.subject}
                           </span>
@@ -441,33 +500,16 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
                           {doc.category}
                         </span>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <Badge status={doc.status} size="xs" dot />
+                      <td className="px-4 py-3 whitespace-nowrap text-center">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${isCopy
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
+                            }`}
+                        >
+                          {isCopy ? 'ສຳເນົາ' : 'ບໍ່ສຳເນົາ'}
+                        </span>
                       </td>
-                      {isIncoming && (
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          {doc.dueDate ? (
-                            <span
-                              className={`text-xs font-medium inline-flex items-center gap-1 ${isOverdue
-                                ? 'text-red-600 dark:text-red-400 font-semibold'
-                                : dleft <= 3
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-slate-600 dark:text-slate-400'
-                                }`}
-                            >
-                              {isOverdue && <AlertTriangle size={12} />}
-                              {formatThaiDateShort(doc.dueDate)}
-                              {dleft !== null && (
-                                <span className="text-[11px] opacity-75">
-                                  ({dleft < 0 ? `ເກີນ ${-dleft} ວັນ` : `${dleft} ວັນ`})
-                                </span>
-                              )}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-slate-400">-</span>
-                          )}
-                        </td>
-                      )}
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
                           <button
@@ -495,24 +537,24 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
             GRID CARD VIEW
             ================================================================== */
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((doc) => {
-            const isOverdue =
-              isIncoming &&
-              doc.status === 'ລໍຖ້າດຳເນີນການ' &&
-              doc.dueDate &&
-              daysUntil(doc.dueDate) < 0;
+          {paginated.map((doc) => {
+            const isSelected = activeSelectedIds.has(doc.id);
+            const isCopy = doc.copyType === 1 || doc.copyType === '1' || doc.copyType === 'ສຳເນົາ';
 
             return (
               <div
                 key={doc.id}
                 onClick={() => onView(doc)}
-                className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all cursor-pointer flex flex-col justify-between group"
+                className={`p-4 rounded-xl border shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group ${isSelected
+                  ? 'border-green-500/80 bg-green-50/50 dark:bg-green-950/25 dark:border-green-700'
+                  : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 hover:border-slate-300 dark:hover:border-slate-700'
+                  }`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-start justify-between gap-2 mb-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="tabular-nums font-semibold text-xs text-green-800 dark:text-green-500 bg-green-50 dark:bg-green-950/40 px-2 py-0.5 rounded border border-green-200/60 dark:border-green-950/60">
-                        {isIncoming ? `ເລກທີເຂົ້າ: ${doc.incomingNo || doc.docNumber}` : `ເລກທີ: ${doc.docCode || doc.docNumber}`}
+                        {isIncoming ? `ເລກທີເຂົ້າ ${doc.incomingNo || doc.docNumber}` : `ເລກທີ ${doc.docCode || doc.docNumber}`}
                       </span>
                       {doc.docCode && isIncoming && (
                         <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -520,15 +562,26 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
                         </span>
                       )}
                     </div>
-                    <Badge status={doc.status} size="xs" dot />
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => toggleSelect(doc.id, e)}
+                      className="rounded border-slate-300 text-green-700 focus:ring-green-600 cursor-pointer shrink-0 mt-0.5"
+                    />
                   </div>
 
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-green-700 dark:group-hover:text-green-500 transition-colors line-clamp-2 mb-1">
-                    {doc.subject}
-                  </h3>
+                  <div className="flex items-start gap-1.5 mb-1">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-green-700 dark:group-hover:text-green-500 transition-colors line-clamp-2 flex-1">
+                      {doc.subject}
+                    </h3>
+                    {doc.fileName && (
+                      <Paperclip size={13} className="text-slate-400 shrink-0 mt-0.5" />
+                    )}
+                  </div>
 
-                  {/* Static type badge based on which list this doc is in */}
-                  <div className="mb-2">
+                  {/* Type & Copy badges */}
+                  <div className="mb-2 flex items-center gap-1.5 flex-wrap">
                     {isIncoming ? (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
@@ -540,6 +593,14 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
                         ຂາອອກ
                       </span>
                     )}
+                    <span
+                      className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${isCopy
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
+                        }`}
+                    >
+                      {isCopy ? 'ສຳເນົາ' : 'ບໍ່ສຳເນົາ'}
+                    </span>
                   </div>
 
                   <div className="space-y-1 text-xs text-slate-500 dark:text-slate-400">
@@ -551,20 +612,6 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
                       <Calendar size={13} className="shrink-0 text-slate-400" />
                       <span>{formatThaiDate(doc.date)}</span>
                     </div>
-                    {doc.dueDate && (
-                      <div
-                        className={`flex items-center gap-1.5 font-medium ${isOverdue ? 'text-red-600 dark:text-red-400' : ''
-                          }`}
-                      >
-                        <Clock size={13} className="shrink-0" />
-                        <span>ກຳນົດສົ່ງ: {formatThaiDate(doc.dueDate)}</span>
-                        {isOverdue && (
-                          <span className="text-[10px] bg-red-100 text-red-700 px-1.5 py-0.2 rounded font-semibold">
-                            ເກີນ
-                          </span>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -580,13 +627,61 @@ export default function DocList({ type, documents, onView, onAdd, onImport }) {
         </div>
       )}
 
+      {/* Pagination Bar */}
+      {filtered.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 text-xs text-slate-600 dark:text-slate-400">
+          <div className="flex items-center gap-2">
+            <span>
+              ສະແດງ {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filtered.length)} ຈາກທັງໝົດ {filtered.length} ສະບັບ
+            </span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+              className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none"
+            >
+              <option value={25}>25 / ໜ້າ</option>
+              <option value={50}>50 / ໜ້າ</option>
+              <option value={100}>100 / ໜ້າ</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ChevronLeft size={14} /> ກ່ອນໜ້າ
+            </button>
+            <span className="px-2 font-semibold text-slate-800 dark:text-slate-200">
+              ໜ້າ {safePage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              ຖັດໄປ <ChevronRight size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Excel / CSV Import Modal */}
       {importOpen && (
-        <ExcelImportModal
-          defaultType={type}
-          onClose={() => setImportOpen(false)}
-          onImport={onImport}
-        />
+        <Suspense fallback={null}>
+          <ExcelImportModal
+            defaultType={type}
+            existingDocs={documents}
+            onClose={() => setImportOpen(false)}
+            onImport={onImport}
+          />
+        </Suspense>
       )}
     </div>
   );

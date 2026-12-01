@@ -1,11 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import AuditPage from './components/AuditPage.jsx';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
 import {
   Inbox,
   Send,
   BarChart3,
   Settings as SettingsIcon,
-  Bell,
   Menu,
   X,
   LayoutDashboard,
@@ -16,13 +14,16 @@ import {
   CheckCircle2,
   LogOut,
   ClipboardList,
+  Users,
+  Search,
 } from 'lucide-react';
 import {
   DEFAULT_SETTINGS,
   toBE,
-  daysUntil,
   todayISO,
   getSampleSeedDocuments,
+  getDigitsForType,
+  formatDocNumber,
 } from './documentData.js';
 import {
   getDocuments,
@@ -39,15 +40,21 @@ import {
   logout,
 } from './api.js';
 import { SealMark } from './components/ui.jsx';
-import DocFormModal from './components/DocFormModal.jsx';
-import DocViewModal from './components/DocViewModal.jsx';
 import DocList from './components/DocList.jsx';
 import Dashboard from './components/Dashboard.jsx';
-import Reports from './components/Reports.jsx';
-import SettingsPanel from './components/SettingsPanel.jsx';
 import Login from './components/Login.jsx';
-import { Users } from 'lucide-react';   // หรือเพิ่ม Users เข้าในรายการ import เดิมจาก 'lucide-react'
-import UsersPage from './components/UsersPage.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
+
+const AuditPage = lazy(() => import('./components/AuditPage.jsx'));
+const Reports = lazy(() => import('./components/Reports.jsx'));
+const SettingsPanel = lazy(() => import('./components/SettingsPanel.jsx'));
+const UsersPage = lazy(() => import('./components/UsersPage.jsx'));
+const DocFormModal = lazy(() => import('./components/DocFormModal.jsx'));
+const DocViewModal = lazy(() => import('./components/DocViewModal.jsx'));
+const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal.jsx'));
+
+const compareDocsDesc = (a, b) =>
+  (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0);
 
 function MainApp({ user, onLogout }) {
   const isAdmin = user?.role === 'admin';
@@ -57,9 +64,10 @@ function MainApp({ user, onLogout }) {
   const [view, setView] = useState('dashboard');
   const [formModal, setFormModal] = useState(null);
   const [viewDoc, setViewDoc] = useState(null);
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
   const [isDarkMode, setIsDarkMode] = useState(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('app_theme');
@@ -82,10 +90,20 @@ function MainApp({ user, onLogout }) {
 
   const toggleDarkMode = () => setIsDarkMode((prev) => !prev);
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Save or overwrite one document in the database
   async function upsertDoc(doc) {
@@ -119,36 +137,51 @@ function MainApp({ user, onLogout }) {
       // 2. Load documents
       const docs = await getDocuments();
 
-      docs.sort(
-        (a, b) =>
-          (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)
-      );
+      docs.sort(compareDocsDesc);
       setDocuments(docs);
     } catch (e) {
       console.error(e);
       showToast('ເຊື່ອມຕໍ່ເຊີບເວີບໍ່ໄດ້ ກະລຸນາກວດສອບວ່າ API ກຳລັງເຮັດວຽກ', 'error');
     }
     setLoading(false);
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     if (!user) return;
-    loadAll();
-  }, [user]);
+    const t = setTimeout(() => {
+      loadAll();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [user, loadAll]);
+
+  // Global Quick Search shortcut: Ctrl+K / Cmd+K
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setGlobalSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Generate official running document number
-  async function generateDocNumber(type, dateISO, currentSettings) {
+  async function generateDocNumber(type, dateISO, currentSettings, customPrefix) {
     const year = new Date(dateISO || todayISO()).getFullYear();
     const be = toBE(year);
     const n = await nextCounter(type, be);
-    const prefix = type === 'in' ? currentSettings.prefixIn : currentSettings.prefixOut;
-    return `${String(n).padStart(currentSettings.digits, '0')}/${prefix}`;
+    const prefix =
+      customPrefix || (type === 'in' ? currentSettings.prefixIn : currentSettings.prefixOut);
+    const digits = getDigitsForType(currentSettings, type);
+    return formatDocNumber(n, prefix, digits);
   }
 
   // Save document (Create / Edit)
   async function handleSaveDoc(form) {
     const isNew = !form.id;
     const toSave = { ...form };
+    const outDigits = getDigitsForType(settings, 'out');
 
     let saved;
     try {
@@ -163,18 +196,34 @@ function MainApp({ user, onLogout }) {
             toSave.incomingNo = toSave.docNumber;
           }
         } else {
+          const selectedPrefix = toSave.outgoingPrefix || settings.prefixOut;
           if (!toSave.docNumber && !toSave.docCode) {
-            toSave.docNumber = await generateDocNumber(toSave.type, toSave.date, settings);
-          } else if (toSave.docCode && !toSave.docNumber) {
-            toSave.docNumber = toSave.docCode;
+            toSave.docNumber = await generateDocNumber(toSave.type, toSave.date, settings, selectedPrefix);
+            toSave.docCode = toSave.docNumber;
+          } else {
+            let docCodeVal = toSave.docCode || toSave.docNumber;
+            // If user only typed digits e.g. "005", append the selected prefix
+            if (/^\d+$/.test(docCodeVal.trim())) {
+              docCodeVal = formatDocNumber(docCodeVal.trim(), selectedPrefix, outDigits);
+            }
+            toSave.docNumber = docCodeVal;
+            toSave.docCode = docCodeVal;
           }
         }
         saved = await createDocument(toSave);
       } else {
         if (toSave.type === 'in' && toSave.incomingNo) {
           toSave.docNumber = toSave.incomingNo;
-        } else if (toSave.type === 'out' && toSave.docCode) {
-          toSave.docNumber = toSave.docCode;
+        } else if (toSave.type === 'out') {
+          const selectedPrefix = toSave.outgoingPrefix || settings.prefixOut;
+          let docCodeVal = toSave.docCode || toSave.docNumber || '';
+          if (docCodeVal && /^\d+$/.test(docCodeVal.trim())) {
+            docCodeVal = formatDocNumber(docCodeVal.trim(), selectedPrefix, outDigits);
+            toSave.docCode = docCodeVal;
+          }
+          if (docCodeVal) {
+            toSave.docNumber = docCodeVal;
+          }
         }
         saved = await updateDocument(toSave.id, toSave);
       }
@@ -189,7 +238,7 @@ function MainApp({ user, onLogout }) {
       const next = exists
         ? prev.map((d) => (d.id === saved.id ? saved : d))
         : [saved, ...prev];
-      next.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      next.sort(compareDocsDesc);
       return next;
     });
     showToast(
@@ -212,6 +261,31 @@ function MainApp({ user, onLogout }) {
     } catch (e) {
       console.error(e);
       showToast('ປ່ຽນສະຖານະບໍ່ສຳເລັດ', 'error');
+    }
+  }
+
+  // Bulk delete documents (admin only)
+  async function handleBulkDelete(ids) {
+    if (!isAdmin) {
+      showToast('ບໍ່ມີສິດລົບເອກະສານ (ສະເພາະຜູ້ດູແລລະບົບ)', 'error');
+      return;
+    }
+    let deletedCount = 0;
+    const deletedIds = new Set();
+    for (const id of ids) {
+      try {
+        await deleteDocument(id);
+        deletedIds.add(id);
+        deletedCount++;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    if (deletedIds.size > 0) {
+      setDocuments((prev) => prev.filter((d) => !deletedIds.has(d.id)));
+      showToast(`ລົບເອກະສານ ${deletedCount} ສະບັບ ສຳເລັດ`, 'success');
+    } else {
+      showToast('ລົບເອກະສານບໍ່ສຳເລັດ', 'error');
     }
   }
 
@@ -271,26 +345,45 @@ function MainApp({ user, onLogout }) {
     setLoading(false);
   }
 
-  // Export JSON backup
-  function handleExportBackup() {
-    const backupData = {
-      version: '1.0',
-      exportedAt: new Date().toISOString(),
-      settings,
-      documents,
-    };
-    const blob = new Blob([JSON.stringify(backupData, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `backup_documents_${todayISO()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast('ດາວໂຫຼດໄຟລ໌ສຳຮອງສຳເລັດ', 'success');
+  // Export JSON backup (fetch full attachments when list rows omit fileData)
+  async function handleExportBackup() {
+    try {
+      const fullDocs = [...documents];
+      const missingIdx = fullDocs
+        .map((d, idx) => (d.fileName && !d.fileData ? idx : -1))
+        .filter((idx) => idx !== -1);
+
+      const BATCH_SIZE = 5;
+      for (let i = 0; i < missingIdx.length; i += BATCH_SIZE) {
+        const batch = missingIdx.slice(i, i + BATCH_SIZE);
+        const fetched = await Promise.all(batch.map((idx) => getDocument(fullDocs[idx].id)));
+        batch.forEach((docIdx, j) => {
+          fullDocs[docIdx] = fetched[j];
+        });
+      }
+
+      const backupData = {
+        version: '1.0',
+        exportedAt: new Date().toISOString(),
+        settings,
+        documents: fullDocs,
+      };
+      const blob = new Blob([JSON.stringify(backupData, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `backup_documents_${todayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('ດາວໂຫຼດໄຟລ໌ສຳຮອງສຳເລັດ', 'success');
+    } catch (e) {
+      console.error(e);
+      showToast('ບໍ່ສາມາດດາວໂຫຼດໄຟລ໌ສຳຮອງໄດ້', 'error');
+    }
   }
 
   // Import JSON backup
@@ -308,7 +401,9 @@ function MainApp({ user, onLogout }) {
       for (const doc of data.documents) {
         await upsertDoc(doc);
       }
-      setDocuments(await getDocuments());
+      const restored = await getDocuments();
+      restored.sort(compareDocsDesc);
+      setDocuments(restored);
       showToast(`ກູ້ຄືນຂໍ້ມູນສຳເລັດ ${data.documents.length} ລາຍການ`, 'success');
     } catch (e) {
       console.error(e);
@@ -366,27 +461,29 @@ function MainApp({ user, onLogout }) {
     }
   }
 
-  // Wipe database
+  // Wipe database in batches to avoid overwhelming the server
   async function handleWipe() {
     try {
-      await Promise.all(documents.map((d) => deleteDocument(d.id)));
-      setDocuments([]);
-      showToast('ລົບເອກະສານທັງໝົດອອກຈາກລະບົບສຳເລັດ', 'success');
+      const BATCH_SIZE = 10;
+      const deletedIds = new Set();
+      for (let i = 0; i < documents.length; i += BATCH_SIZE) {
+        const batch = documents.slice(i, i + BATCH_SIZE);
+        const results = await Promise.allSettled(batch.map((d) => deleteDocument(d.id)));
+        results.forEach((r, idx) => {
+          if (r.status === 'fulfilled') deletedIds.add(batch[idx].id);
+        });
+      }
+      setDocuments((prev) => prev.filter((d) => !deletedIds.has(d.id)));
+      if (deletedIds.size === documents.length) {
+        showToast('ລົບເອກະສານທັງໝົດອອກຈາກລະບົບສຳເລັດ', 'success');
+      } else {
+        showToast(`ລົບສຳເລັດ ${deletedIds.size}/${documents.length} ລາຍການ`, 'error');
+      }
     } catch (e) {
       console.error(e);
       showToast('ລົບເອກະສານບໍ່ສຳເລັດ', 'error');
     }
   }
-
-  // Overdue count for alert
-  const overdueDocs = documents.filter(
-    (d) =>
-      d.type === 'in' &&
-      d.status === 'ລໍຖ້າດຳເນີນການ' &&
-      d.dueDate &&
-      daysUntil(d.dueDate) !== null &&
-      daysUntil(d.dueDate) <= 3
-  );
 
   const allNavItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -394,7 +491,6 @@ function MainApp({ user, onLogout }) {
       id: 'in',
       label: 'ເອກະສານຂາເຂົ້າ',
       icon: Inbox,
-      badge: overdueDocs.length > 0 ? overdueDocs.length : null,
     },
     { id: 'out', label: 'ເອກະສານຂາອອກ', icon: Send },
     { id: 'reports', label: 'ລາຍງານແລະສະຖິຕິ', icon: BarChart3 },
@@ -639,81 +735,20 @@ function MainApp({ user, onLogout }) {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 relative">
-            {/* Urgent Notification Bell */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setNotifOpen((o) => !o)}
-                className="relative p-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                title="ການແຈ້ງເຕືອນວຽກຕິດຕາມ"
-              >
-                <Bell size={18} />
-                {overdueDocs.length > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" />
-                )}
-              </button>
-
-              {/* Notification Popover */}
-              {notifOpen && (
-                <div className="absolute right-0 top-11 w-80 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 z-50 animate-in">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800 mb-2">
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                      ເອກະສານທີ່ຕ້ອງຕິດຕາມດ່ວນ ({overdueDocs.length})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setNotifOpen(false)}
-                      className="text-xs text-slate-400 hover:text-slate-600"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-
-                  {overdueDocs.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-400">
-                      <CheckCircle2 size={24} className="mx-auto mb-1.5 text-emerald-500/80" />
-                      ບໍ່ມີເອກະສານທີ່ເກີນຫຼືໃກ້ກຳນົດຕອບກັບ
-                    </div>
-                  ) : (
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
-                      {overdueDocs.map((d) => {
-                        const days = daysUntil(d.dueDate);
-                        const isPast = days < 0;
-
-                        return (
-                          <div
-                            key={d.id}
-                            onClick={() => {
-                              openDoc(d);
-                              setNotifOpen(false);
-                            }}
-                            className="p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
-                          >
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-mono-num font-semibold text-green-600 dark:text-green-400">
-                                {d.docNumber}
-                              </span>
-                              <span
-                                className={`text-[11px] font-semibold px-1.5 py-0.2 rounded-full ${isPast
-                                  ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                                  : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                                  }`}
-                              >
-                                {isPast ? `ເກີນ ${-days} ວັນ` : `${days} ວັນ`}
-                              </span>
-                            </div>
-                            <p className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate mt-1">
-                              {d.subject}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+          <div className="flex items-center gap-2.5 relative">
+            {/* Global Quick Search Trigger */}
+            <button
+              type="button"
+              onClick={() => setGlobalSearchOpen(true)}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium transition-colors cursor-pointer"
+              title="ຄົ້ນຫາດ່ວນ (Ctrl + K)"
+            >
+              <Search size={14} className="text-slate-400" />
+              <span className="hidden md:inline">ຄົ້ນຫາດ່ວນ...</span>
+              <kbd className="hidden lg:inline px-1.5 py-0.5 text-[10px] rounded bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-mono text-slate-400">
+                Ctrl+K
+              </kbd>
+            </button>
 
             {/* Quick Action: New Document */}
             <button
@@ -743,6 +778,7 @@ function MainApp({ user, onLogout }) {
               onView={openDoc}
               onAdd={() => setFormModal({ defaultType: 'in' })}
               onImport={handleImportExcelDocs}
+              onBulkDelete={isAdmin ? handleBulkDelete : null}
             />
           )}
           {view === 'out' && (
@@ -752,52 +788,72 @@ function MainApp({ user, onLogout }) {
               onView={openDoc}
               onAdd={() => setFormModal({ defaultType: 'out' })}
               onImport={handleImportExcelDocs}
+              onBulkDelete={isAdmin ? handleBulkDelete : null}
             />
           )}
-          {view === 'reports' && <Reports documents={documents} />}
-          {view === 'users' && isAdmin && (
-            <UsersPage currentUser={user} onToast={showToast} onLogout={onLogout} />
-          )}
-          {view === "audit" && isAdmin && <AuditPage />}
-          {view === 'settings' && isAdmin && (
-            <SettingsPanel
-              settings={settings}
-              onSave={handleSaveSettings}
-              onWipe={handleWipe}
-              onSeedSample={handleSeedSample}
-              onExportBackup={handleExportBackup}
-              onImportBackup={handleImportBackup}
-              onImportExcel={handleImportExcelDocs}
-            />
-          )}
+          <Suspense fallback={<div className="py-12 text-center text-sm text-slate-400">ກຳລັງໂຫຼດ...</div>}>
+            {view === 'reports' && <Reports documents={documents} />}
+            {view === 'users' && isAdmin && (
+              <UsersPage currentUser={user} onToast={showToast} onLogout={onLogout} />
+            )}
+            {view === "audit" && isAdmin && <AuditPage />}
+            {view === 'settings' && isAdmin && (
+              <SettingsPanel
+                settings={settings}
+                documents={documents}
+                onSave={handleSaveSettings}
+                onWipe={handleWipe}
+                onSeedSample={handleSeedSample}
+                onExportBackup={handleExportBackup}
+                onImportBackup={handleImportBackup}
+                onImportExcel={handleImportExcelDocs}
+              />
+            )}
+          </Suspense>
         </div>
       </main>
 
       {/* ==================================================================
           MODALS & TOAST NOTIFICATIONS
           ================================================================== */}
-      {formModal && (
-        <DocFormModal
-          initial={formModal.initial}
-          defaultType={formModal.defaultType || 'in'}
-          onClose={() => setFormModal(null)}
-          onSave={handleSaveDoc}
-        />
-      )}
+      <Suspense fallback={null}>
+        {formModal && (
+          <DocFormModal
+            initial={formModal.initial}
+            defaultType={formModal.defaultType || 'in'}
+            existingDocs={documents}
+            settings={settings}
+            onClose={() => setFormModal(null)}
+            onSave={handleSaveDoc}
+          />
+        )}
 
-      {viewDoc && (
-        <DocViewModal
-          doc={viewDoc}
-          onClose={() => setViewDoc(null)}
-          onEdit={(d) => {
-            setViewDoc(null);
-            setFormModal({ initial: d, defaultType: d.type });
-          }}
-          onDelete={handleDelete}
-          canDelete={isAdmin}
-          onStatusChange={handleStatusChange}
-        />
-      )}
+        {viewDoc && (
+          <DocViewModal
+            doc={viewDoc}
+            orgName={settings.orgName}
+            onClose={() => setViewDoc(null)}
+            onEdit={(d) => {
+              setViewDoc(null);
+              setFormModal({ initial: d, defaultType: d.type });
+            }}
+            onDelete={handleDelete}
+            canDelete={isAdmin}
+            onStatusChange={handleStatusChange}
+          />
+        )}
+
+        {globalSearchOpen && (
+          <GlobalSearchModal
+            documents={documents}
+            onClose={() => setGlobalSearchOpen(false)}
+            onSelect={(d) => {
+              setGlobalSearchOpen(false);
+              openDoc(d);
+            }}
+          />
+        )}
+      </Suspense>
 
       {/* Toast Notification */}
       {toast && (
@@ -864,7 +920,7 @@ export default function App() {
 
   if (!user) {
     return (
-      <>
+      <ErrorBoundary>
         <Login onLoggedIn={setUser} orgName={DEFAULT_SETTINGS.orgName} />
         {notice && (
           <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-medium shadow-xl border bg-red-600 text-white border-red-700">
@@ -872,8 +928,12 @@ export default function App() {
             <span>{notice}</span>
           </div>
         )}
-      </>
+      </ErrorBoundary>
     );
   }
-  return <MainApp user={user} onLogout={handleLogout} />;
+  return (
+    <ErrorBoundary>
+      <MainApp user={user} onLogout={handleLogout} />
+    </ErrorBoundary>
+  );
 }

@@ -1,29 +1,19 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
+import * as XLSX from 'xlsx';
 import {
   X,
   Upload,
   FileSpreadsheet,
   Check,
   AlertCircle,
+  AlertTriangle,
   Download,
   Loader2,
   Table,
+  Search,
 } from 'lucide-react';
 import { CATEGORY_OPTIONS, formatThaiDate, todayISO } from '../documentData.js';
 import { Btn } from './ui.jsx';
-
-// Dynamic loader for SheetJS if needed for .xlsx / .xls
-async function getXLSX() {
-  if (typeof window !== 'undefined' && window.XLSX) return window.XLSX;
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
-    script.onload = () => resolve(window.XLSX);
-    script.onerror = () =>
-      reject(new Error('ບໍ່ສາມາດໂຫຼດ SheetJS ໄດ້ ກະລຸນາກວດສອບການເຊື່ອມຕໍ່ອິນເຕີເນັດ'));
-    document.head.appendChild(script);
-  });
-}
 
 function parseExcelDate(val) {
   if (!val) return '';
@@ -50,9 +40,57 @@ function parseExcelDate(val) {
 }
 
 // Map raw row object into a standardized document object
-function mapRowToDoc(row, defaultType = 'in') {
+function mapRowToDoc(row, defaultType = 'auto') {
+  let detectedType = defaultType === 'auto' ? '' : defaultType;
+
+  // First pass: detect type from row columns (e.g. ປະເພດ, ປະເພດເອກະສານ, ຂາເຂົ້າ/ຂາອອກ, type)
+  for (const [key, value] of Object.entries(row)) {
+    if (value === undefined || value === null) continue;
+    const k = key.trim().toLowerCase();
+    const v = String(value).trim().toLowerCase();
+    if (!v) continue;
+
+    if (
+      k.includes('ປະເພດເອກະສານ') ||
+      k.includes('ປະເພດ') ||
+      k.includes('ຂາເຂົ້າ/ຂາອອກ') ||
+      k.includes('ເຂົ້າ/ອອກ') ||
+      k.includes('ທິດທາງ') ||
+      k.includes('type')
+    ) {
+      if (v.includes('ເຂົ້າ') || v === 'in' || v.includes('incoming')) {
+        detectedType = 'in';
+        break;
+      } else if (v.includes('ອອກ') || v === 'out' || v.includes('outgoing')) {
+        detectedType = 'out';
+        break;
+      }
+    }
+  }
+
+  // Second pass: heuristic fallback if type still not detected
+  if (!detectedType) {
+    for (const [key, value] of Object.entries(row)) {
+      if (value === undefined || value === null) continue;
+      const k = key.trim().toLowerCase();
+      const v = String(value).trim().toLowerCase();
+      if (!v) continue;
+
+      if (k.includes('ເລກທີເອກະສານເຂົ້າ') || k.includes('ເລກທີເຂົ້າ') || k.includes('ມອບໃຫ້') || k.includes('incoming')) {
+        detectedType = 'in';
+        break;
+      } else if (k.includes('ເລກທີຂາອອກ') || k.includes('ເລກຂາອອກ') || k.includes('ສົ່ງເຖິງ') || k.includes('outgoing')) {
+        detectedType = 'out';
+        break;
+      }
+    }
+  }
+
+  // Default to 'in' if totally undetectable
+  const finalType = detectedType || (defaultType === 'auto' ? 'in' : defaultType);
+
   const doc = {
-    type: defaultType,
+    type: finalType,
     date: todayISO(),
     incomingNo: '',
     docCode: '',
@@ -67,7 +105,7 @@ function mapRowToDoc(row, defaultType = 'in') {
     subject: '',
     category: CATEGORY_OPTIONS[0],
     urgency: 'normal',
-    status: defaultType === 'in' ? 'ລໍຖ້າດຳເນີນການ' : 'ສົ່ງແລ້ວ',
+    status: finalType === 'in' ? 'ລໍຖ້າດຳເນີນການ' : 'ສົ່ງແລ້ວ',
     dueDate: '',
     notes: '',
   };
@@ -81,7 +119,15 @@ function mapRowToDoc(row, defaultType = 'in') {
     // Incoming number / Entry number
     if (k.includes('ເລກທີເອກະສານເຂົ້າ') || k.includes('ເລກທີເຂົ້າ') || k.includes('incoming')) {
       doc.incomingNo = v;
-      doc.docNumber = v;
+      if (!doc.docNumber || doc.type === 'in') doc.docNumber = v;
+    }
+    // Outgoing number
+    else if (k.includes('ເລກທີອອກ') || k.includes('ເລກຂາອອກ') || k.includes('outgoingno')) {
+      doc.outgoingNo = v;
+      if (doc.type === 'out') {
+        doc.docNumber = v;
+        if (!doc.docCode) doc.docCode = v;
+      }
     }
     // Document Reference Code
     else if (
@@ -91,11 +137,12 @@ function mapRowToDoc(row, defaultType = 'in') {
       k === 'ເລກທີ'
     ) {
       doc.docCode = v;
+      if (!doc.docNumber && doc.type === 'out') doc.docNumber = v;
     }
     // General doc number (if not set yet)
     else if (k.includes('ເລກທີລົງທະບຽນ') || k.includes('docnumber') || k.includes('ເລກທີ')) {
       if (!doc.docNumber) doc.docNumber = v;
-      if (!doc.incomingNo) doc.incomingNo = v;
+      if (!doc.incomingNo && doc.type === 'in') doc.incomingNo = v;
     }
 
     // Document Date (date of doc)
@@ -115,7 +162,7 @@ function mapRowToDoc(row, defaultType = 'in') {
     else if (k.includes('ວັນທີເຊັນ') || k.includes('signdate')) {
       doc.signDate = parseExcelDate(value);
     }
-    // Assigned To (ມອບໃຫ້ ພ/ນ ວິຊາສະເພາະ)
+    // Assigned To (ມອບໃຫ້ພະແນກ / ມອບໃຫ້ ພ/ນ ວິຊາສະເພາະ)
     else if (
       k.includes('ມອບໃຫ້') ||
       k.includes('ວິຊາສະເພາະ') ||
@@ -123,8 +170,8 @@ function mapRowToDoc(row, defaultType = 'in') {
     ) {
       doc.assignedTo = v;
     }
-    // Staff Content (ພ/ນ - ເນື້ອໃນ)
-    else if (k.includes('staffcontent') || k === 'ພ/ນ - ເນື້ອໃນ') {
+    // Staff Content (ພະແນກ-ເນື້ອໃນ / ພ/ນ - ເນື້ອໃນ)
+    else if (k.includes('staffcontent') || k.includes('ເນື້ອໃນ') || k === 'ພ/ນ - ເນື້ອໃນ' || k === 'ພະແນກ-ເນື້ອໃນ') {
       doc.staffContent = v;
     }
     // Receiver Name (ຊື່ເຊັນຮັບ)
@@ -170,9 +217,14 @@ function mapRowToDoc(row, defaultType = 'in') {
       doc.subject = v;
     }
 
-    // Category
-    if (k.includes('ປະເພດ') || k.includes('ໝວດໝູ່') || k.includes('category')) {
-      // Find matching category if possible
+    // Category (ໝວດໝູ່ເອກະສານ) - skip if it is the type marker column
+    if (
+      (k.includes('ໝວດໝູ່') || k.includes('category') || k.includes('ປະເພດ')) &&
+      !v.includes('ຂາເຂົ້າ') &&
+      !v.includes('ຂາອອກ') &&
+      v.toLowerCase() !== 'in' &&
+      v.toLowerCase() !== 'out'
+    ) {
       const match = CATEGORY_OPTIONS.find((c) => c.toLowerCase() === v.toLowerCase());
       doc.category = match || v;
     }
@@ -195,23 +247,13 @@ function mapRowToDoc(row, defaultType = 'in') {
       doc.dueDate = parseExcelDate(value);
     }
 
-    // Notes — also detect type from ໝາຍເຫດ (ຂາເຂົ້າ/ຂາອອກ) column value
+    // Notes
     if (k.includes('ໝາຍເຫດ') || k.includes('notes') || k.includes('note')) {
-      // If the note value IS the type marker, use it to set type, don't store in notes
-      if (v === 'ຂາເຂົ້າ' || v.toLowerCase() === 'in') {
-        doc.type = 'in';
-      } else if (v === 'ຂາອອກ' || v.toLowerCase() === 'out') {
-        doc.type = 'out';
+      if (v === 'ຂາເຂົ້າ' || v.toLowerCase() === 'in' || v === 'ຂາອອກ' || v.toLowerCase() === 'out') {
+        // already handled in type detection
       } else {
         doc.notes = v;
       }
-    }
-
-    // Document Type (Incoming vs Outgoing) — also from ປະເພດ column
-    if (k.includes('ປະເພດ') && (v.includes('ຂາເຂົ້າ') || v.toLowerCase() === 'in')) {
-      doc.type = 'in';
-    } else if (k.includes('ປະເພດ') && (v.includes('ຂາອອກ') || v.toLowerCase() === 'out')) {
-      doc.type = 'out';
     }
   }
 
@@ -266,16 +308,137 @@ function parseCSV(text, defaultType) {
   return rows;
 }
 
-export default function ExcelImportModal({ defaultType = 'in', onClose, onImport }) {
-  const [targetType, setTargetType] = useState(defaultType);
+export default function ExcelImportModal({ defaultType = 'auto', existingDocs = [], onClose, onImport }) {
+  const [targetType] = useState(defaultType); // 'auto', 'in', 'out'
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [parsedDocs, setParsedDocs] = useState([]);
+  const [selectedIndices, setSelectedIndices] = useState(new Set());
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'ok' | 'duplicate' | 'error'
+  const [previewSearch, setPreviewSearch] = useState('');
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef(null);
+
+  // Analyze each parsed row for validation issues and duplicates (vs DB and within file)
+  const analyzedRows = useMemo(() => {
+    const seenInFile = new Set();
+    return parsedDocs.map((d, idx) => {
+      const issues = [];
+      if (!d.subject?.trim()) issues.push('ຂາດຫົວຂໍ້');
+      if (!d.org?.trim()) issues.push('ຂາດພາກສ່ວນ');
+      if (!d.date || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) issues.push('ວັນທີບໍ່ຖືກ');
+
+      const docNo = (d.incomingNo || d.outgoingNo || d.docNumber || d.docCode || '').trim();
+      const dupInDb = Boolean(
+        docNo &&
+          existingDocs.some(
+            (ex) =>
+              ex.type === d.type &&
+              ((ex.docNumber && ex.docNumber === docNo) ||
+                (d.incomingNo && ex.incomingNo === d.incomingNo) ||
+                (d.docCode && ex.docCode === d.docCode))
+          )
+      );
+
+      const fileKey = docNo ? `${d.type}:${docNo}` : '';
+      const dupInFile = Boolean(fileKey && seenInFile.has(fileKey));
+      if (fileKey) seenInFile.add(fileKey);
+
+      const isDuplicate = dupInDb || dupInFile;
+      const status = issues.length > 0 ? 'error' : isDuplicate ? 'duplicate' : 'ok';
+
+      return { doc: d, idx, issues, dupInDb, dupInFile, isDuplicate, status };
+    });
+  }, [parsedDocs, existingDocs]);
+
+  const okCount = analyzedRows.filter((r) => r.status === 'ok').length;
+  const dupCount = analyzedRows.filter((r) => r.status === 'duplicate').length;
+  const errCount = analyzedRows.filter((r) => r.status === 'error').length;
+
+  const filteredPreview = useMemo(() => {
+    const q = previewSearch.trim().toLowerCase();
+    return analyzedRows.filter((r) => {
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+      if (!q) return true;
+      const d = r.doc;
+      return [d.incomingNo, d.docNumber, d.docCode, d.org, d.subject, d.signer, d.category]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [analyzedRows, statusFilter, previewSearch]);
+
+  const initSelectionForDocs = (docs) => {
+    const seen = new Set();
+    const initial = new Set();
+    docs.forEach((d, idx) => {
+      const docNo = (d.incomingNo || d.outgoingNo || d.docNumber || d.docCode || '').trim();
+      const dupDb = Boolean(
+        docNo &&
+          existingDocs.some(
+            (ex) =>
+              ex.type === d.type &&
+              ((ex.docNumber && ex.docNumber === docNo) ||
+                (d.incomingNo && ex.incomingNo === d.incomingNo) ||
+                (d.docCode && ex.docCode === d.docCode))
+          )
+      );
+      const fileKey = docNo ? `${d.type}:${docNo}` : '';
+      const dupFile = Boolean(fileKey && seen.has(fileKey));
+      if (fileKey) seen.add(fileKey);
+      const hasIssue = !d.subject?.trim() || !d.org?.trim();
+      if (!dupDb && !dupFile && !hasIssue) {
+        initial.add(idx);
+      }
+    });
+    setSelectedIndices(initial);
+    setStatusFilter('all');
+    setPreviewSearch('');
+  };
+
+  const toggleSelectRow = (idx) => {
+    setSelectedIndices((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
+
+  const selectValidOnly = () => {
+    setSelectedIndices(new Set(analyzedRows.filter((r) => r.status === 'ok').map((r) => r.idx)));
+  };
+
+  const selectAllFiltered = () => {
+    const allFilteredSelected =
+      filteredPreview.length > 0 && filteredPreview.every((r) => selectedIndices.has(r.idx));
+    setSelectedIndices((prev) => {
+      const next = new Set(prev);
+      filteredPreview.forEach((r) => {
+        if (allFilteredSelected) next.delete(r.idx);
+        else next.add(r.idx);
+      });
+      return next;
+    });
+  };
+
+  const toggleDocType = (idx) => {
+    setParsedDocs((prev) =>
+      prev.map((d, i) => {
+        if (i !== idx) return d;
+        const nextType = d.type === 'in' ? 'out' : 'in';
+        return {
+          ...d,
+          type: nextType,
+          status: nextType === 'in' ? 'ລໍຖ້າດຳເນີນການ' : 'ສົ່ງແລ້ວ',
+        };
+      })
+    );
+  };
 
   const processFile = async (selectedFile) => {
     if (!selectedFile) return;
@@ -299,9 +462,9 @@ export default function ExcelImportModal({ defaultType = 'in', onClose, onImport
           throw new Error('ບໍ່ພົບຂໍ້ມູນເອກະສານໃນໄຟລ໌ CSV');
         }
         setParsedDocs(docs);
+        initSelectionForDocs(docs);
       } else {
         // Excel file
-        const XLSX = await getXLSX();
         const buffer = await selectedFile.arrayBuffer();
         const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
         const sheetName = workbook.SheetNames[0];
@@ -320,11 +483,13 @@ export default function ExcelImportModal({ defaultType = 'in', onClose, onImport
           throw new Error('ບໍ່ພົບແຖວຂໍ້ມູນທີ່ມີເນື້ອໃນເອກະສານທີ່ຖືກຕ້ອງ');
         }
         setParsedDocs(docs);
+        initSelectionForDocs(docs);
       }
     } catch (err) {
       console.error(err);
       setError(err.message || 'ເກີດຂໍ້ຜິດພາດໃນການອ່ານໄຟລ໌');
       setParsedDocs([]);
+      setSelectedIndices(new Set());
     } finally {
       setLoading(false);
     }
@@ -338,12 +503,13 @@ export default function ExcelImportModal({ defaultType = 'in', onClose, onImport
   };
 
   const handleConfirmImport = async () => {
-    if (parsedDocs.length === 0) return;
+    const docsToImport = parsedDocs.filter((_, idx) => selectedIndices.has(idx));
+    if (docsToImport.length === 0) return;
     setImporting(true);
     setProgress(0);
 
     try {
-      await onImport(parsedDocs, (current, total) => {
+      await onImport(docsToImport, (current, total) => {
         setProgress(Math.round((current / total) * 100));
       });
       onClose();
@@ -355,8 +521,12 @@ export default function ExcelImportModal({ defaultType = 'in', onClose, onImport
     }
   };
 
+  const inCount = parsedDocs.filter((d) => d.type === 'in').length;
+  const outCount = parsedDocs.filter((d) => d.type === 'out').length;
+
   const downloadTemplate = () => {
     const headers = [
+      'ປະເພດເອກະສານ',
       'ເລກທີເອກະສານເຂົ້າ',
       'ເລກທີເອກະສານ',
       'ລົງວັນທີ',
@@ -365,33 +535,52 @@ export default function ExcelImportModal({ defaultType = 'in', onClose, onImport
       'ວັນທີຮັບ',
       'ມາຈາກພາກສ່ວນ',
       'ຫົວຂໍ້ເອກະສານ',
-      'ປະເພດເອກະສານ',
+      'ໝວດໝູ່ເອກະສານ',
       'ລະດັບຄວາມຮີບດ່ວນ',
       'ສະຖານະ',
       'ກຳນົດຕອບກັບ',
       'ໝາຍເຫດ',
     ];
-    const sampleRow = [
-      '001/ສສ',
-      '125/ຫກ',
-      '2026-11-05',
-      'ທ່ານ ສົມສັກ',
-      'ບໍ່ສຳເນົາ',
-      '2026-11-09',
-      'ຫ້ອງວ່າການກະຊວງ ປກສ',
-      'ເຊີນເຂົ້າຮ່ວມກອງປະຊຸມວຽກງານເຕັກໂນໂລຊີ',
-      'ໜັງສືເຊີນ',
-      'ດ່ວນ',
-      'ລໍຖ້າດຳເນີນການ',
-      '2026-11-20',
-      'ມອບໝາຍໃຫ້ທີມງານໄອທີກະກຽມຂໍ້ມູນ',
+    const sampleRows = [
+      [
+        'ຂາເຂົ້າ',
+        '001/ສສ',
+        '125/ຫກ',
+        '2026-11-05',
+        'ທ່ານ ສົມສັກ',
+        'ບໍ່ສຳເນົາ',
+        '2026-11-09',
+        'ຫ້ອງວ່າການກະຊວງ ປກສ',
+        'ເຊີນເຂົ້າຮ່ວມກອງປະຊຸມວຽກງານເຕັກໂນໂລຊີ',
+        'ໜັງສືເຊີນ',
+        'ດ່ວນ',
+        'ລໍຖ້າດຳເນີນການ',
+        '2026-11-20',
+        'ມອບໝາຍໃຫ້ທີມງານໄອທີກະກຽມຂໍ້ມູນ',
+      ],
+      [
+        'ຂາອອກ',
+        '',
+        '89/ຫກ',
+        '2026-11-10',
+        'ທ່ານ ຫົວໜ້າຫ້ອງການ',
+        'ບໍ່ສຳເນົາ',
+        '2026-11-10',
+        'ກະຊວງການເງິນ',
+        'ລາຍງານສະຫຼຸບການເງິນປະຈຳເດືອນ 10',
+        'ໜັງສືສະເໜີ',
+        'ປົກກະຕິ',
+        'ສົ່ງແລ້ວ',
+        '',
+        '',
+      ],
     ];
 
     const csvContent =
       '\uFEFF' +
       headers.join(',') +
       '\n' +
-      sampleRow.map((c) => `"${c.replace(/"/g, '""')}"`).join(',');
+      sampleRows.map((row) => row.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -441,52 +630,12 @@ export default function ExcelImportModal({ defaultType = 'in', onClose, onImport
 
         {/* Body */}
         <div className="px-6 py-5 overflow-y-auto space-y-4 flex-1">
-          {/* Target Type Selector & Template Download */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
-            <div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
-                ເລືອກປະເພດເອກະສານທີ່ຈະນຳເຂົ້າ:
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTargetType('in');
-                    if (parsedDocs.length > 0) {
-                      setParsedDocs((prev) => prev.map((d) => ({ ...d, type: 'in' })));
-                    }
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                    targetType === 'in'
-                      ? 'bg-green-700 text-white'
-                      : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600'
-                  }`}
-                >
-                  ເອກະສານຂາເຂົ້າ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTargetType('out');
-                    if (parsedDocs.length > 0) {
-                      setParsedDocs((prev) => prev.map((d) => ({ ...d, type: 'out' })));
-                    }
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                    targetType === 'out'
-                      ? 'bg-red-700 text-white'
-                      : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600'
-                  }`}
-                >
-                  ເອກະສານຂາອອກ
-                </button>
-              </div>
-            </div>
-
+          {/* Template Download */}
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={downloadTemplate}
-              className="flex items-center gap-1.5 text-xs text-green-700 dark:text-green-400 hover:underline font-medium cursor-pointer self-start sm:self-center"
+              className="flex items-center gap-1.5 text-xs text-green-700 dark:text-green-400 hover:underline font-medium cursor-pointer"
             >
               <Download size={14} /> ດາວໂຫຼດໄຟລ໌ຕົວຢ່າງ (Template CSV)
             </button>
@@ -548,62 +697,197 @@ export default function ExcelImportModal({ defaultType = 'in', onClose, onImport
             </div>
           )}
 
-          {/* Data Preview */}
+          {/* Data Preview & Verification */}
           {parsedDocs.length > 0 && !loading && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
+            <div className="space-y-3">
+              {/* Summary & Filter Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                   <Table size={14} className="text-green-700" />
-                  ພົບຂໍ້ມູນທັງໝົດ {parsedDocs.length} ລາຍການ (ຕົວຢ່າງ 5 ລາຍການທຳອິດ):
+                  ທັງໝົດ {parsedDocs.length} ລາຍການ (ເລືອກ {selectedIndices.size})
                 </span>
-                <span className="text-xs text-slate-400">
-                  ປະເພດ: {targetType === 'in' ? 'ຂາເຂົ້າ' : 'ຂາອອກ'}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter('all')}
+                    className={`px-2 py-0.5 rounded-full font-medium cursor-pointer border ${statusFilter === 'all'
+                      ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900'
+                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      }`}
+                  >
+                    ທັງໝົດ ({parsedDocs.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter('ok')}
+                    className={`px-2 py-0.5 rounded-full font-medium cursor-pointer border ${statusFilter === 'ok'
+                      ? 'bg-emerald-700 text-white border-emerald-700'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                      }`}
+                  >
+                    ✓ ຜ່ານ ({okCount})
+                  </button>
+                  {dupCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter('duplicate')}
+                      className={`px-2 py-0.5 rounded-full font-medium cursor-pointer border ${statusFilter === 'duplicate'
+                        ? 'bg-amber-600 text-white border-amber-600'
+                        : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
+                        }`}
+                    >
+                      ⚠ ຊໍ້າ ({dupCount})
+                    </button>
+                  )}
+                  {errCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter('error')}
+                      className={`px-2 py-0.5 rounded-full font-medium cursor-pointer border ${statusFilter === 'error'
+                        ? 'bg-red-600 text-white border-red-600'
+                        : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800'
+                        }`}
+                    >
+                      ✕ ຂາດຂໍ້ມູນ ({errCount})
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto max-h-56">
+              {/* Search & Quick Actions */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="relative flex-1">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={previewSearch}
+                    onChange={(e) => setPreviewSearch(e.target.value)}
+                    placeholder="ຄົ້ນຫາເພື່ອກວດຂໍ້ມູນ (ເລກທີ, ຫົວຂໍ້, ພາກສ່ວນ)..."
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-green-600"
+                  />
+                </div>
+                <div className="flex items-center gap-2 text-xs shrink-0">
+                  <span className="text-green-700 dark:text-green-400 font-medium">ເຂົ້າ: {inCount}</span>
+                  <span className="text-blue-700 dark:text-blue-400 font-medium">ອອກ: {outCount}</span>
+                  {(dupCount > 0 || errCount > 0) && (
+                    <button
+                      type="button"
+                      onClick={selectValidOnly}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-medium hover:bg-emerald-100 cursor-pointer"
+                    >
+                      ເລືອກສະເພາະແຖວທີ່ຜ່ານ
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Full Preview Table (scrollable, all rows) */}
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-auto max-h-72">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-slate-100/80 dark:bg-slate-800 sticky top-0">
+                  <thead className="bg-slate-100/90 dark:bg-slate-800 sticky top-0 z-10">
                     <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400">
-                      <th className="px-3 py-2">ເລກທີເຂົ້າ</th>
+                      <th className="px-3 py-2 text-center w-8">
+                        <input
+                          type="checkbox"
+                          checked={filteredPreview.length > 0 && filteredPreview.every((r) => selectedIndices.has(r.idx))}
+                          onChange={selectAllFiltered}
+                          className="rounded border-slate-300 text-green-700 cursor-pointer"
+                        />
+                      </th>
+                      <th className="px-2 py-2 text-center">#</th>
+                      <th className="px-3 py-2">ກວດສອບ</th>
+                      <th className="px-3 py-2 text-center">ປະເພດ</th>
+                      <th className="px-3 py-2">ເລກທີລົງທະບຽນ</th>
                       <th className="px-3 py-2">ເລກທີເອກະສານ</th>
-                      <th className="px-3 py-2">ລົງວັນທີ</th>
-                      <th className="px-3 py-2">ລົງລາຍເຊັນ</th>
-                      <th className="px-3 py-2">ວັນທີຮັບ</th>
+                      <th className="px-3 py-2">ວັນທີ</th>
                       <th className="px-3 py-2">ພາກສ່ວນ</th>
                       <th className="px-3 py-2 min-w-[180px]">ຫົວຂໍ້</th>
-                      <th className="px-3 py-2">ປະເພດ</th>
+                      <th className="px-3 py-2">ໝວດໝູ່</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {parsedDocs.slice(0, 5).map((d, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="px-3 py-2 font-mono text-green-800 dark:text-green-400 whitespace-nowrap">
-                          {d.incomingNo || d.docNumber || '-'}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">
-                          {d.docCode || '-'}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-500">
-                          {d.docDate ? formatThaiDate(d.docDate) : '-'}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                          {d.signer || '-'}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-500">
-                          {formatThaiDate(d.date)}
-                        </td>
-                        <td className="px-3 py-2 max-w-[150px] truncate text-slate-700 dark:text-slate-300">
-                          {d.org || '-'}
-                        </td>
-                        <td className="px-3 py-2 max-w-[220px] truncate text-slate-900 dark:text-slate-100">
-                          {d.subject || '-'}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-500">
-                          {d.category || '-'}
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredPreview.map(({ doc: d, idx, issues, dupInDb, status }) => {
+                      const isChecked = selectedIndices.has(idx);
+                      return (
+                        <tr
+                          key={idx}
+                          className={
+                            status === 'error'
+                              ? 'bg-red-50/60 dark:bg-red-950/20'
+                              : status === 'duplicate'
+                                ? 'bg-amber-50/50 dark:bg-amber-950/20'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          }
+                        >
+                          <td className="px-3 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleSelectRow(idx)}
+                              className="rounded border-slate-300 text-green-700 cursor-pointer"
+                            />
+                          </td>
+                          <td className="px-2 py-2 text-center text-slate-400 font-mono">
+                            {idx + 1}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            {status === 'ok' && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                <Check size={11} /> ຜ່ານ
+                              </span>
+                            )}
+                            {status === 'duplicate' && (
+                              <span
+                                title={dupInDb ? 'ຊໍ້າກັບຂໍ້ມູນໃນຖານຂໍ້ມູນ' : 'ຊໍ້າກັນໃນໄຟລ໌ Excel'}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                              >
+                                <AlertTriangle size={11} /> {dupInDb ? 'ຊໍ້າ (DB)' : 'ຊໍ້າ (ໄຟລ໌)'}
+                              </span>
+                            )}
+                            {status === 'error' && (
+                              <span
+                                title={issues.join(', ')}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300"
+                              >
+                                <AlertCircle size={11} /> {issues[0]}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 text-center whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => toggleDocType(idx)}
+                              title="ຄລິກເພື່ອປ່ຽນ ຂາເຂົ້າ / ຂາອອກ"
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition-all border ${
+                                d.type === 'in'
+                                  ? 'bg-green-100 text-green-800 border-green-300 hover:bg-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800'
+                                  : 'bg-blue-100 text-blue-800 border-blue-300 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800'
+                              }`}
+                            >
+                              {d.type === 'in' ? '🟢 ຂາເຂົ້າ' : '🔵 ຂາອອກ'}
+                            </button>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-green-800 dark:text-green-400 whitespace-nowrap">
+                            {d.incomingNo || d.outgoingNo || d.docNumber || '-'}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">
+                            {d.docCode || '-'}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-500">
+                            {formatThaiDate(d.date)}
+                          </td>
+                          <td className="px-3 py-2 max-w-[150px] truncate text-slate-700 dark:text-slate-300">
+                            {d.org || <span className="text-red-500 italic">(ວ່າງ)</span>}
+                          </td>
+                          <td className="px-3 py-2 max-w-[220px] truncate text-slate-900 dark:text-slate-100">
+                            {d.subject || <span className="text-red-500 italic">(ວ່າງ)</span>}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-500">
+                            {d.category || '-'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -633,10 +917,10 @@ export default function ExcelImportModal({ defaultType = 'in', onClose, onImport
             ຍົກເລີກ
           </Btn>
           <Btn
-            variant={targetType === 'in' ? 'primary' : 'seal'}
+            variant={targetType === 'out' ? 'seal' : 'primary'}
             size="sm"
             onClick={handleConfirmImport}
-            disabled={parsedDocs.length === 0 || importing || loading}
+            disabled={selectedIndices.size === 0 || importing || loading}
           >
             {importing ? (
               <>
@@ -644,7 +928,7 @@ export default function ExcelImportModal({ defaultType = 'in', onClose, onImport
               </>
             ) : (
               <>
-                <Check size={14} /> ຢືນຢັນນຳເຂົ້າ {parsedDocs.length > 0 ? `(${parsedDocs.length} ລາຍການ)` : ''}
+                <Check size={14} /> ຢືນຢັນນຳເຂົ້າ {selectedIndices.size > 0 ? `(${selectedIndices.size} ລາຍການ)` : ''}
               </>
             )}
           </Btn>

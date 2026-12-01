@@ -9,15 +9,25 @@ const ACTION_LABEL = {
 };
 
 const FIELD_LABEL = {
-    docNumber: "ເລກທີ",
+    docNumber: "ເລກທີລົງທະບຽນ",
+    incomingNo: "ເລກທີເອກະສານເຂົ້າ",
+    docCode: "ເລກທີເອກະສານ",
+    docDate: "ລົງວັນທີ",
     type: "ປະເພດ",
     date: "ວັນທີ",
-    org: "ຫົວໜ່ວຍ",
-    subject: "ເລື່ອງ",
+    org: "ພາກສ່ວນ",
+    subject: "ຫົວຂໍ້ເອກະສານ",
     category: "ປະເພດເອກະສານ",
     status: "ສະຖານະ",
-    urgency: "ຄວາມດ່ວນ",
+    urgency: "ຄວາມຮີບດ່ວນ",
     dueDate: "ກຳນົດ",
+    signer: "ລົງລາຍເຊັນ",
+    signDate: "ວັນທີເຊັນ",
+    assignedTo: "ມອບໃຫ້ພະແນກ",
+    staffContent: "ພະແນກ - ເນື້ອໃນ",
+    receiverName: "ຊື່ເຊັນຮັບ",
+    copyType: "ຮູບແບບເອກະສານ",
+    outgoingPrefix: "ຊື່ຫຍໍ້ຂາອອກ",
     notes: "ໝາຍເຫດ",
     fileName: "ຊື່ໄຟລ໌",
     fileType: "ປະເພດໄຟລ໌",
@@ -26,7 +36,7 @@ const FIELD_LABEL = {
 
 function changedFields(details) {
     try {
-        const d = details ? JSON.parse(details) : null;
+        const d = typeof details === "string" ? JSON.parse(details) : details || null;
         if (!d?.fields?.length) return [];
         return d.fields.map((f) => {
             const label = FIELD_LABEL[f] || f;
@@ -45,10 +55,16 @@ export default function DocHistory({ documentId }) {
 
     useEffect(() => {
         let cancelled = false;
-        setLoading(true);
-        setError("");
-        getDocumentHistory(documentId)
-            .then((data) => !cancelled && setLogs(data))
+        Promise.resolve()
+            .then(() => {
+                if (cancelled) return null;
+                setLoading(true);
+                setError("");
+                return getDocumentHistory(documentId);
+            })
+            .then((data) => {
+                if (!cancelled && data) setLogs(data);
+            })
             .catch((e) => !cancelled && setError(e.message))
             .finally(() => !cancelled && setLoading(false));
         return () => {

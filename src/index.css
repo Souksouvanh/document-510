@@ -249,11 +249,30 @@ body {
     display: block !important;
   }
 
+  body:has(.print-slip-container) main {
+    display: none !important;
+  }
+
+  .print-modal-root,
+  .print-modal-card {
+    position: static !important;
+    inset: auto !important;
+    max-height: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
   .print-slip-container {
     box-shadow: none !important;
     border: 2px solid #000000 !important;
     padding: 24px !important;
     max-width: 100% !important;
+    overflow: visible !important;
     margin: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;

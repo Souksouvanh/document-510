@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Inbox,
   Send,
@@ -7,20 +7,48 @@ import {
   Upload,
   Trash2,
   FileText,
+  Hash,
+  Search,
+  ChevronDown,
 } from 'lucide-react';
 import {
   CATEGORY_OPTIONS,
+  DEFAULT_SETTINGS,
+  DEPARTMENT_OPTIONS,
+  INTERNAL_ORG_OPTIONS,
+  EXTERNAL_ORG_SUGGESTIONS,
   STATUS_IN,
   STATUS_OUT,
   URGENCY_LEVELS,
   todayISO,
-  daysUntil,
+  toBE,
+  getDigitsForType,
+  formatDocNumber,
+  getOutgoingPrefixes,
 } from '../documentData.js';
 import { Btn, Field, inputClass } from './ui.jsx';
-import AttachmentPreview from './AttachmentPreview.jsx'; // NEW (adjust path to where you saved it)
+import AttachmentPreview from './AttachmentPreview.jsx';
+import { peekCounter } from '../api.js';
 
-export default function DocFormModal({ initial, defaultType = 'in', onClose, onSave }) {
+export default function DocFormModal({
+  initial,
+  defaultType = 'in',
+  existingDocs = [],
+  settings = DEFAULT_SETTINGS,
+  onClose,
+  onSave,
+}) {
   const isEdit = !!initial;
+
+  const outgoingPrefixes = Array.from(
+    new Set([
+      ...getOutgoingPrefixes(settings),
+      ...(initial?.outgoingPrefix ? [initial.outgoingPrefix] : []),
+    ])
+  );
+  const defaultOutPrefix = outgoingPrefixes.includes(settings?.prefixOut)
+    ? settings.prefixOut
+    : outgoingPrefixes[0];
 
   const [form, setForm] = useState(() => {
     if (initial) {
@@ -35,6 +63,7 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
         staffContent: initial.staffContent || '',
         receiverName: initial.receiverName || '',
         copyType: initial.copyType || 'ບໍ່ສຳເນົາ',
+        outgoingPrefix: initial.outgoingPrefix || defaultOutPrefix,
       };
     }
     return {
@@ -49,6 +78,7 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
       staffContent: '',
       receiverName: '',
       copyType: 'ບໍ່ສຳເນົາ',
+      outgoingPrefix: defaultOutPrefix,
       org: '',
       subject: '',
       category: CATEGORY_OPTIONS[0],
@@ -60,22 +90,108 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
       fileType: '',
       fileData: '',
     };
-  });
+
+});
+
+  const [isDirty, setIsDirty] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+
+  const setField = (k, v) => {
+    setForm((prev) => ({ ...prev, [k]: v }));
+    setIsDirty(true);
+  };
 
   const [fileError, setFileError] = useState('');
   const [dragging, setDragging] = useState(false); // NEW
   const [validated, setValidated] = useState(false);
-  const statuses = form.type === 'in' ? STATUS_IN : STATUS_OUT;
+  const [previewNumber, setPreviewNumber] = useState(null);
+  const [orgScope, setOrgScope] = useState(() => {
+    if (initial?.org && !INTERNAL_ORG_OPTIONS.includes(initial.org)) {
+      return 'external';
+    }
+    return 'internal';
+  });
+  
+  const [orgDropdownOpen, setOrgDropdownOpen] = useState(false);
+  const [orgSearch, setOrgSearch] = useState('');
+  const orgDropdownRef = useRef(null);
 
-  const setField = (k, v) => {
-    setForm((prev) => ({ ...prev, [k]: v }));
-  };
+  const filteredInternalOrgs = INTERNAL_ORG_OPTIONS.filter((u) =>
+    u.toLowerCase().includes(orgSearch.trim().toLowerCase())
+  );
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (orgDropdownRef.current && !orgDropdownRef.current.contains(e.target)) {
+        setOrgDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const externalSuggestions = Array.from(
+    new Set([
+      ...existingDocs.map((d) => d.org).filter(Boolean),
+      ...EXTERNAL_ORG_SUGGESTIONS,
+    ].filter((o) => o && !INTERNAL_ORG_OPTIONS.includes(o)))
+  );
+
+  // Check for duplicate doc number when user types manually
+  const duplicateWarning = (() => {
+    const raw = form.type === 'in'
+      ? (form.incomingNo || '').trim()
+      : (form.docCode || form.docNumber || '').trim();
+    if (!raw) return null;
+    const prefix = form.outgoingPrefix || defaultOutPrefix;
+    const outDigits = getDigitsForType(settings, 'out');
+    const normalizedOut = /^\d+$/.test(raw) ? formatDocNumber(raw, prefix, outDigits) : raw;
+    const exists = existingDocs.some(
+      (d) =>
+        d.id !== initial?.id &&
+        d.type === form.type &&
+        (d.docNumber === raw ||
+          d.incomingNo === raw ||
+          d.docCode === raw ||
+          (form.type === 'out' && (d.docNumber === normalizedOut || d.docCode === normalizedOut)))
+    );
+    return exists ? '⚠️ ເລກທີນີ້ມີຢູ່ໃນລະບົບແລ້ວ' : null;
+  })();
+
+  // Fetch the next doc number preview (without incrementing) when creating new
+  useEffect(() => {
+    if (isEdit) return;
+    const type = form.type;
+    const baseYear = form.date
+      ? new Date(form.date + 'T00:00:00').getFullYear()
+      : new Date().getFullYear();
+    const year = String(toBE(Number.isNaN(baseYear) ? new Date().getFullYear() : baseYear));
+    peekCounter(type, year)
+      .then((n) => {
+        const digits = getDigitsForType(settings, type);
+        const prefix = type === 'in'
+          ? (settings?.prefixIn || 'ສສ')
+          : (form.outgoingPrefix || defaultOutPrefix);
+        setPreviewNumber(formatDocNumber(n, prefix, digits));
+      })
+      .catch(() => setPreviewNumber(null));
+  }, [isEdit, form.type, form.date, form.outgoingPrefix, defaultOutPrefix, settings]);
+
 
   const handleTypeChange = (newType) => {
     setForm((prev) => ({
       ...prev,
       type: newType,
       status: newType === 'in' ? STATUS_IN[0] : STATUS_OUT[0],
+      docNumber: '',
+      incomingNo: '',
+      docCode: '',
+      signer: '',
+      signDate: '',
+      assignedTo: '',
+      staffContent: '',
+      receiverName: '',
     }));
   };
 
@@ -102,6 +218,7 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
         fileType: file.type,
         fileData: reader.result,
       }));
+      setIsDirty(true);
     };
     reader.readAsDataURL(file);
   };
@@ -126,16 +243,36 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
       fileData: '',
     }));
     setFileError('');
+    setIsDirty(true);
   };
 
-  const handleSubmit = React.useCallback(
-    (e) => {
+  const handleOverlayClick = useCallback(() => {
+    if (submittingRef.current) return;
+    if (isDirty) {
+      if (window.confirm('ມີຂໍ້ມູນບໍ່ໄດ້ບັນທຶກ. ຕ້ອງການອອກໂດຍບໍ່ບັນທຶກບໍ?')) {
+        onClose();
+      }
+    } else {
+      onClose();
+    }
+  }, [isDirty, onClose]);
+
+  const handleSubmit = useCallback(
+    async (e) => {
       if (e) e.preventDefault();
+      if (submittingRef.current) return;
       setValidated(true);
       if (!form.org.trim() || !form.subject.trim() || !form.date) {
         return;
       }
-      onSave(form);
+      submittingRef.current = true;
+      setSubmitting(true);
+      try {
+        await onSave(form);
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
     },
     [form, onSave]
   );
@@ -147,20 +284,18 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
         handleSubmit();
       }
       if (e.key === 'Escape') {
-        onClose();
+        handleOverlayClick();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleSubmit, onClose]);
-
-  const dleft = form.dueDate ? daysUntil(form.dueDate) : null;
+  }, [handleSubmit, handleOverlayClick]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       {/* Backdrop */}
       <div
-        onClick={onClose}
+        onClick={handleOverlayClick}
         className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
       />
 
@@ -191,14 +326,32 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Preview next doc number badge */}
+            {!isEdit && previewNumber && (
+              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
+                <Hash size={13} />
+                <span className="text-xs font-semibold font-mono">{previewNumber}</span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={handleOverlayClick}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
+
+        {/* Mobile preview badge (shown below header on small screens) */}
+        {!isEdit && previewNumber && (
+          <div className="sm:hidden flex items-center gap-1.5 px-6 py-2 bg-blue-50 dark:bg-blue-950/30 border-b border-blue-100 dark:border-blue-900">
+            <Hash size={13} className="text-blue-600 dark:text-blue-400" />
+            <span className="text-xs text-blue-700 dark:text-blue-300">ເລກທີຕໍ່ໄປ:</span>
+            <span className="text-xs font-bold font-mono text-blue-800 dark:text-blue-200">{previewNumber}</span>
+          </div>
+        )}
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="px-6 py-5 overflow-y-auto space-y-4 flex-1">
@@ -236,6 +389,7 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
                 <Field
                   label="ເລກທີເອກະສານເຂົ້າ"
                   hint="ປະວ່າງເພື່ອສ້າງເລກທີອັດຕະໂນມັດ"
+                  error={duplicateWarning}
                 >
                   <input
                     type="text"
@@ -243,6 +397,7 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
                     onChange={(e) => {
                       const val = e.target.value;
                       setForm((prev) => ({ ...prev, incomingNo: val, docNumber: val }));
+                      setIsDirty(true);
                     }}
                     placeholder="ເຊັ່ນ: 001/ສສ (ປະວ່າງເພື່ອສ້າງເລກທີອັດຕະໂນມັດ)"
                     className={inputClass}
@@ -306,8 +461,8 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
                       type="button"
                       onClick={() => setField('copyType', 'ບໍ່ສຳເນົາ')}
                       className={`flex items-center justify-center h-full rounded-md text-xs font-semibold transition-all cursor-pointer ${form.copyType === 'ບໍ່ສຳເນົາ'
-                          ? 'bg-amber-600 text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                     >
                       ບໍ່ສຳເນົາ
@@ -316,8 +471,8 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
                       type="button"
                       onClick={() => setField('copyType', 'ສຳເນົາ')}
                       className={`flex items-center justify-center h-full rounded-md text-xs font-semibold transition-all cursor-pointer ${form.copyType === 'ສຳເນົາ'
-                          ? 'bg-green-700 text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-green-700 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                     >
                       ສຳເນົາ
@@ -349,21 +504,28 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
 
               {/* Row 5 (Incoming): ມອບໃຫ້ ພ/ນ ວິຊາສະເພາະ & ພ/ນ - ເນື້ອໃນ */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="ມອບໃຫ້ ພ/ນ ວິຊາສະເພາະ">
-                  <input
-                    type="text"
+                <Field label="ມອບໃຫ້ພະແນກວິຊາສະເພາະ">
+                  <select
                     value={form.assignedTo || ''}
                     onChange={(e) => setField('assignedTo', e.target.value)}
-                    placeholder="ຊື່ພະນັກງານ..."
                     className={inputClass}
-                  />
+                  >
+                    <option value="">-- ເລືອກພະແນກ --</option>
+                    {DEPARTMENT_OPTIONS.map((dept) => (
+                      <option key={dept} value={dept}>
+                        {dept}
+                      </option>
+                    ))}
+                    {form.assignedTo && !DEPARTMENT_OPTIONS.includes(form.assignedTo) && (
+                      <option value={form.assignedTo}>{form.assignedTo}</option>
+                    )}
+                  </select>
                 </Field>
-                <Field label="ພ/ນ - ເນື້ອໃນ">
+                <Field label="ພະແນກ - ເນື້ອໃນ">
                   <input
                     type="text"
                     value={form.staffContent || ''}
                     onChange={(e) => setField('staffContent', e.target.value)}
-                    placeholder="ເນື້ອໃນ..."
                     className={inputClass}
                   />
                 </Field>
@@ -371,22 +533,38 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
             </>
           ) : (
             <>
-              {/* Outgoing: ເລກທີເອກະສານ & ລົງວັນທີ / ວັນທີອອກ */}
+              {/* Outgoing: ເລກທີເອກະສານ & ຊື່ຫຍໍ້ & ລົງວັນທີ / ວັນທີອອກ */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field
                   label="ເລກທີເອກະສານ"
-                  hint="ປະວ່າງເພື່ອສ້າງເລກທີອັດຕະໂນມັດ"
+                  hint="ປະວ່າງເພື່ອສ້າງເລກທີອັດຕະໂນມັດຕາມຊື່ຫຍໍ້ທີ່ເລືອກ"
+                  error={duplicateWarning}
                 >
-                  <input
-                    type="text"
-                    value={form.docCode || form.docNumber || ''}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setForm((prev) => ({ ...prev, docCode: val, docNumber: val }));
-                    }}
-                    placeholder="ເຊັ່ນ: 001/ຄບພ (ປະວ່າງເພື່ອສ້າງເລກທີອັດຕະໂນມັດ)"
-                    className={inputClass}
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={form.docCode || form.docNumber || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setForm((prev) => ({ ...prev, docCode: val, docNumber: val }));
+                        setIsDirty(true);
+                      }}
+                      placeholder="ເຊັ່ນ: 001 (ຫຼື ປະວ່າງ)"
+                      className={`${inputClass} flex-1`}
+                    />
+                    <select
+                      value={form.outgoingPrefix || defaultOutPrefix}
+                      onChange={(e) => setField('outgoingPrefix', e.target.value)}
+                      title="ເລືອກຊື່ຫຍໍ້ຕໍ່ທ້າຍເລກທີຂາອອກ"
+                      className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-semibold focus:outline-none focus:border-red-600 cursor-pointer min-w-[95px]"
+                    >
+                      {outgoingPrefixes.map((p) => (
+                        <option key={p} value={p}>
+                          /{p}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </Field>
 
                 <Field
@@ -402,16 +580,43 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
                       onChange={(e) => {
                         const val = e.target.value;
                         setForm((prev) => ({ ...prev, docDate: val, date: val }));
+                        setIsDirty(true);
                       }}
                       className={inputClass}
                     />
                   </div>
                 </Field>
               </div>
+
+              {/* Outgoing Row 2: ສຳເນົາ / ບໍ່ສຳເນົາ */}
+              <Field label="ສຳເນົາ / ບໍ່ສຳເນົາ">
+                <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg h-[40px] border border-slate-200 dark:border-slate-700 items-center max-w-xs">
+                  <button
+                    type="button"
+                    onClick={() => setField('copyType', 'ບໍ່ສຳເນົາ')}
+                    className={`flex items-center justify-center h-full rounded-md text-xs font-semibold transition-all cursor-pointer ${form.copyType === 'ບໍ່ສຳເນົາ' || form.copyType === 0 || form.copyType === '0'
+                      ? 'bg-amber-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      }`}
+                  >
+                    ບໍ່ສຳເນົາ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setField('copyType', 'ສຳເນົາ')}
+                    className={`flex items-center justify-center h-full rounded-md text-xs font-semibold transition-all cursor-pointer ${form.copyType === 'ສຳເນົາ' || form.copyType === 1 || form.copyType === '1'
+                      ? 'bg-green-700 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      }`}
+                  >
+                    ສຳເນົາ
+                  </button>
+                </div>
+              </Field>
             </>
           )}
 
-          {/* Row 3: Organization/Sender/Recipient */}
+          {/* Organization / Sender / Recipient (shared for both In and Out) */}
           <Field
             label={
               form.type === 'in'
@@ -421,19 +626,130 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
             required
             error={validated && !form.org.trim() ? 'ກະລຸນາລະບຸໜ່ວຍງານຫຼືບຸກຄົນ' : null}
           >
-            <input
-              type="text"
-              required
-              value={form.org}
-              onChange={(e) => setField('org', e.target.value)}
-              placeholder={
-                form.type === 'in'
-                  ? 'ເຊັ່ນ: ຫ້ອງວ່າການກະຊວງ ປກສ, ...'
-                  : 'ເຊັ່ນ: ກະຊວງເຕັກໂນໂລຊີ ແລະ ການສື່ສານ, ...'
-              }
-              className={inputClass}
-            />
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg h-[38px] border border-slate-200 dark:border-slate-700 items-center max-w-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOrgScope('internal');
+                    if (!INTERNAL_ORG_OPTIONS.includes(form.org)) setField('org', '');
+                  }}
+                  className={`flex items-center justify-center h-full rounded-md text-xs font-semibold transition-all cursor-pointer ${orgScope === 'internal'
+                    ? 'bg-green-700 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                >
+                  ກົມກອງອ້ອມຂ້າງກະຊວງ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOrgScope('external');
+                    if (INTERNAL_ORG_OPTIONS.includes(form.org)) setField('org', '');
+                  }}
+                  className={`flex items-center justify-center h-full rounded-md text-xs font-semibold transition-all cursor-pointer ${orgScope === 'external'
+                    ? 'bg-blue-700 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                >
+                  ນອກກົມກອງ
+                </button>
+              </div>
+
+              {orgScope === 'internal' ? (
+                <div className="relative" ref={orgDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrgDropdownOpen((prev) => !prev);
+                      setOrgSearch('');
+                    }}
+                    className={`${inputClass} flex items-center justify-between text-left cursor-pointer`}
+                  >
+                    <span className={form.org ? 'text-slate-900 dark:text-slate-100 truncate' : 'text-slate-400'}>
+                      {form.org || '-- ເລືອກກົມກອງອ້ອມຂ້າງກະຊວງ --'}
+                    </span>
+                    <ChevronDown size={16} className={`text-slate-400 shrink-0 transition-transform ${orgDropdownOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {orgDropdownOpen && (
+                    <div className="absolute z-30 left-0 right-0 mt-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg overflow-hidden">
+                      <div className="p-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/70 dark:bg-slate-800/50">
+                        <Search size={14} className="text-slate-400 shrink-0" />
+                        <input
+                          type="text"
+                          autoFocus
+                          value={orgSearch}
+                          onChange={(e) => setOrgSearch(e.target.value)}
+                          placeholder="ຄົ້ນຫາກົມກອງ..."
+                          className="w-full bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none"
+                        />
+                        {orgSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setOrgSearch('')}
+                            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+                      <div className="max-h-56 overflow-y-auto divide-y divide-slate-50 dark:divide-slate-800/60">
+                        {filteredInternalOrgs.length === 0 ? (
+                          <div className="px-3 py-4 text-center text-xs text-slate-400">
+                            ບໍ່ພົບກົມກອງທີ່ຄົ້ນຫາ
+                          </div>
+                        ) : (
+                          filteredInternalOrgs.map((unit) => (
+                            <button
+                              key={unit}
+                              type="button"
+                              onClick={() => {
+                                setField('org', unit);
+                                setOrgDropdownOpen(false);
+                                setOrgSearch('');
+                              }}
+                              className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between transition-colors cursor-pointer ${form.org === unit
+                                ? 'bg-green-50 dark:bg-green-950/40 text-green-800 dark:text-green-300 font-semibold'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                                }`}
+                            >
+                              <span>{unit}</span>
+                              {form.org === unit && <Check size={14} className="text-green-600 shrink-0" />}
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <input
+                    type="text"
+                    required
+                    list="external-org-suggestions"
+                    value={form.org}
+                    onChange={(e) => setField('org', e.target.value)}
+                    placeholder={
+                      form.type === 'in'
+                        ? 'ພິມ ຫຼື ເລືອກຊື່ພາກສ່ວນພາຍນອກ...'
+                        : 'ພິມ ຫຼື ເລືອກຊື່ພາກສ່ວນປາຍທາງ...'
+                    }
+                    className={inputClass}
+                  />
+                  <datalist id="external-org-suggestions">
+                    {externalSuggestions.map((orgName) => (
+                      <option key={orgName} value={orgName} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </div>
           </Field>
+
+
+
 
           {/* Row 4: Subject */}
           <Field
@@ -451,8 +767,8 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
             />
           </Field>
 
-          {/* Row 5: Category, Urgency & Status */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* Row 5: Category & Urgency */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="ປະເພດເອກະສານ">
               <select
                 value={form.category}
@@ -480,44 +796,7 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
                 ))}
               </select>
             </Field>
-
-            <Field label="ສະຖານະການດຳເນີນການ">
-              <select
-                value={form.status}
-                onChange={(e) => setField('status', e.target.value)}
-                className={inputClass}
-              >
-                {statuses.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </Field>
           </div>
-
-          {/* Row 5: Due Date (for incoming) */}
-          {form.type === 'in' && (
-            <Field
-              label="ກຳນົດວັນຕອບກັບ / ດຳເນີນການ (ຖ້າມີ)"
-              hint={
-                dleft !== null
-                  ? dleft < 0
-                    ? `⚠️ ເກີນກຳນົດແລ້ວ ${-dleft} ວັນ`
-                    : dleft === 0
-                      ? '⚠️ ຄົບກຳນົດມື້ນີ້'
-                      : `ເຫຼືອເວລາອີກ ${dleft} ວັນ`
-                  : 'ລະບຸວັນຄົບກຳນົດເພື່ອການແຈ້ງເຕືອນຕິດຕາມວຽກ'
-              }
-            >
-              <input
-                type="date"
-                value={form.dueDate || ''}
-                onChange={(e) => setField('dueDate', e.target.value)}
-                className={inputClass}
-              />
-            </Field>
-          )}
 
           {/* Row 6: Attachment upload + preview (CHANGED) */}
           <Field label="ໄຟລ໌ແນບ (ຮູບຖ່າຍເອກະສານ ຫຼື ເອກະສານ PDF ບໍ່ເກີນ 5MB)">
@@ -622,15 +901,21 @@ export default function DocFormModal({ initial, defaultType = 'in', onClose, onS
             ກົດ <kbd className="px-1.5 py-0.5 text-[10px] bg-slate-200 dark:bg-slate-700 rounded font-mono">Ctrl</kbd> + <kbd className="px-1.5 py-0.5 text-[10px] bg-slate-200 dark:bg-slate-700 rounded font-mono">Enter</kbd> ເພື່ອບັນທຶກ
           </span>
           <div className="flex items-center gap-2 ml-auto">
-            <Btn variant="ghost" size="sm" onClick={onClose}>
+            <Btn variant="ghost" size="sm" onClick={handleOverlayClick} disabled={submitting}>
               ຍົກເລີກ
             </Btn>
             <Btn
               variant={form.type === 'in' ? 'primary' : 'seal'}
               size="sm"
               onClick={handleSubmit}
+              disabled={submitting}
             >
-              <Check size={14} /> {isEdit ? 'ບັນທຶກການແກ້ໄຂ' : 'ບັນທຶກລົງທະບຽນ'}
+              <Check size={14} />{' '}
+              {submitting
+                ? 'ກຳລັງບັນທຶກ...'
+                : isEdit
+                  ? 'ບັນທຶກການແກ້ໄຂ'
+                  : 'ບັນທຶກລົງທະບຽນ'}
             </Btn>
           </div>
         </div>

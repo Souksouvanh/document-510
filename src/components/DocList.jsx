@@ -5,6 +5,8 @@ import {
   FileText,
   ChevronRight,
   ChevronLeft,
+  ChevronsLeft,
+  ChevronsRight,
   Plus,
   LayoutGrid,
   List as ListIcon,
@@ -16,6 +18,9 @@ import {
   Upload,
   Trash2,
   FileSpreadsheet,
+  Copy,
+  Check,
+  Pencil,
 } from 'lucide-react';
 import {
   CATEGORY_OPTIONS,
@@ -31,11 +36,13 @@ import { Btn, EmptyState } from './ui.jsx';
 const ExcelImportModal = lazy(() => import('./ExcelImportModal.jsx'));
 
 
-export default function DocList({ type, documents, onView, onAdd, onImport, onBulkDelete }) {
+export default function DocList({ type, documents, onView, onEdit, onAdd, onImport, onBulkDelete }) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [urgencyFilter, setUrgencyFilter] = useState('all');
   const [deptFilter, setDeptFilter] = useState('all');
+  const [copyFilter, setCopyFilter] = useState('all');
+  const [fileFilter, setFileFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'grid'
@@ -44,6 +51,7 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
   const [importOpen, setImportOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [copiedId, setCopiedId] = useState(null);
 
   const isIncoming = type === 'in';
 
@@ -54,6 +62,15 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
       .filter((d) => categoryFilter === 'all' || d.category === categoryFilter)
       .filter((d) => urgencyFilter === 'all' || (d.urgency || 'normal') === urgencyFilter)
       .filter((d) => !isIncoming || deptFilter === 'all' || d.assignedTo === deptFilter)
+      .filter((d) => {
+        if (copyFilter === 'all') return true;
+        const isCopy = d.copyType === 1 || d.copyType === '1' || d.copyType === 'ສຳເນົາ';
+        return copyFilter === 'copy' ? isCopy : !isCopy;
+      })
+      .filter((d) => {
+        if (fileFilter === 'all') return true;
+        return fileFilter === 'has_file' ? Boolean(d.fileName) : !d.fileName;
+      })
       .filter((d) => !dateFrom || (d.date || '') >= dateFrom)
       .filter((d) => !dateTo || (d.date || '') <= dateTo)
       .filter((d) => {
@@ -72,7 +89,39 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
         if (sortBy === 'number_asc') return (a.docNumber || '').localeCompare(b.docNumber || '');
         return 0;
       });
-  }, [documents, type, search, categoryFilter, urgencyFilter, deptFilter, dateFrom, dateTo, isIncoming, sortBy]);
+  }, [documents, type, search, categoryFilter, urgencyFilter, deptFilter, copyFilter, fileFilter, dateFrom, dateTo, isIncoming, sortBy]);
+
+  const handleCopyDocNumber = async (doc, e) => {
+    e.stopPropagation();
+    const num = isIncoming ? (doc.incomingNo || doc.docNumber) : (doc.docCode || doc.docNumber);
+    if (!num) return;
+
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(num);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      const ta = document.createElement('textarea');
+      ta.value = num;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    if (copied) {
+      setCopiedId(doc.id);
+      setTimeout(() => setCopiedId((prev) => (prev === doc.id ? null : prev)), 1500);
+    }
+  };
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -344,6 +393,32 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
             </select>
           )}
 
+          <select
+            value={copyFilter}
+            onChange={(e) => {
+              setCopyFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-green-600"
+          >
+            <option value="all">ຮູບແບບ: ທັງໝົດ</option>
+            <option value="original">ບໍ່ສຳເນົາ</option>
+            <option value="copy">ສຳເນົາ</option>
+          </select>
+
+          <select
+            value={fileFilter}
+            onChange={(e) => {
+              setFileFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-green-600"
+          >
+            <option value="all">ໄຟລ໌ແນບ: ທັງໝົດ</option>
+            <option value="has_file">ມີໄຟລ໌ແນບ</option>
+            <option value="no_file">ບໍ່ມີໄຟລ໌ແນບ</option>
+          </select>
+
           <div className="flex items-center gap-1.5">
             <span className="text-slate-400">ແຕ່ວັນທີ:</span>
             <input
@@ -367,7 +442,7 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
             />
           </div>
 
-          {(urgencyFilter !== 'all' || deptFilter !== 'all' || dateFrom || dateTo || categoryFilter !== 'all' || search) && (
+          {(urgencyFilter !== 'all' || deptFilter !== 'all' || copyFilter !== 'all' || fileFilter !== 'all' || dateFrom || dateTo || categoryFilter !== 'all' || search) && (
             <button
               type="button"
               onClick={() => {
@@ -375,6 +450,8 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
                 setCategoryFilter('all');
                 setUrgencyFilter('all');
                 setDeptFilter('all');
+                setCopyFilter('all');
+                setFileFilter('all');
                 setDateFrom('');
                 setDateTo('');
                 setPage(1);
@@ -432,6 +509,8 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
                 {paginated.map((doc) => {
                   const isSelected = activeSelectedIds.has(doc.id);
                   const isCopy = doc.copyType === 1 || doc.copyType === '1' || doc.copyType === 'ສຳເນົາ';
+                  const urgency = doc.urgency || 'normal';
+                  const urgencyMeta = urgency !== 'normal' ? URGENCY_LEVELS.find((u) => u.id === urgency) : null;
 
                   return (
                     <tr
@@ -480,8 +559,8 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
                             <Paperclip size={13} className="text-slate-400 shrink-0" />
                           )}
                         </div>
-                        {/* Static type badge based on which list this doc is in */}
-                        <div className="mt-0.5">
+                        {/* Type, Urgency, and Department badges */}
+                        <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
                           {isIncoming ? (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
@@ -491,6 +570,21 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
                               ຂາອອກ
+                            </span>
+                          )}
+                          {urgencyMeta && (
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${urgency === 'urgent'
+                                ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                                : 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800'
+                                }`}
+                            >
+                              {urgencyMeta.label}
+                            </span>
+                          )}
+                          {isIncoming && doc.assignedTo && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                              {doc.assignedTo}
                             </span>
                           )}
                         </div>
@@ -514,12 +608,37 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
                         <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
+                            title="ຄັດລອກເລກທີ"
+                            onClick={(e) => handleCopyDocNumber(doc, e)}
+                            className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            {copiedId === doc.id ? (
+                              <Check size={14} className="text-emerald-600" />
+                            ) : (
+                              <Copy size={14} />
+                            )}
+                          </button>
+                          {onEdit && (
+                            <button
+                              type="button"
+                              title="ແກ້ໄຂ"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEdit(doc);
+                              }}
+                              className="p-1 rounded text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
                             title="ລາຍລະອຽດ"
                             onClick={(e) => {
                               e.stopPropagation();
                               onView(doc);
                             }}
-                            className="p-1 rounded text-slate-400 hover:text-green-700 hover:bg-green-50 dark:hover:bg-slate-800"
+                            className="p-1 rounded text-slate-400 hover:text-green-700 hover:bg-green-50 dark:hover:bg-slate-800 cursor-pointer"
                           >
                             <ChevronRight size={16} />
                           </button>
@@ -540,6 +659,8 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
           {paginated.map((doc) => {
             const isSelected = activeSelectedIds.has(doc.id);
             const isCopy = doc.copyType === 1 || doc.copyType === '1' || doc.copyType === 'ສຳເນົາ';
+            const urgency = doc.urgency || 'normal';
+            const urgencyMeta = urgency !== 'normal' ? URGENCY_LEVELS.find((u) => u.id === urgency) : null;
 
             return (
               <div
@@ -601,6 +722,21 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
                     >
                       {isCopy ? 'ສຳເນົາ' : 'ບໍ່ສຳເນົາ'}
                     </span>
+                    {urgencyMeta && (
+                      <span
+                        className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold border ${urgency === 'urgent'
+                          ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                          : 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800'
+                          }`}
+                      >
+                        {urgencyMeta.label}
+                      </span>
+                    )}
+                    {isIncoming && doc.assignedTo && (
+                      <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                        {doc.assignedTo}
+                      </span>
+                    )}
                   </div>
 
                   <div className="space-y-1 text-xs text-slate-500 dark:text-slate-400">
@@ -615,11 +751,38 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                  <span className="text-slate-400">{doc.category}</span>
-                  <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-500 font-medium group-hover:translate-x-0.5 transition-transform">
-                    ລາຍລະອຽດ <ChevronRight size={14} />
-                  </span>
+                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-400 truncate">{doc.category}</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      title="ຄັດລອກເລກທີ"
+                      onClick={(e) => handleCopyDocNumber(doc, e)}
+                      className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      {copiedId === doc.id ? (
+                        <Check size={13} className="text-emerald-600" />
+                      ) : (
+                        <Copy size={13} />
+                      )}
+                    </button>
+                    {onEdit && (
+                      <button
+                        type="button"
+                        title="ແກ້ໄຂ"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEdit(doc);
+                        }}
+                        className="p-1 rounded text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                    )}
+                    <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-500 font-medium group-hover:translate-x-0.5 transition-transform">
+                      ລາຍລະອຽດ <ChevronRight size={14} />
+                    </span>
+                  </div>
                 </div>
               </div>
             );
@@ -648,7 +811,16 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              title="ໜ້າທຳອິດ"
+              disabled={safePage <= 1}
+              onClick={() => setPage(1)}
+              className="inline-flex items-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ChevronsLeft size={14} />
+            </button>
             <button
               type="button"
               disabled={safePage <= 1}
@@ -657,9 +829,24 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
             >
               <ChevronLeft size={14} /> ກ່ອນໜ້າ
             </button>
-            <span className="px-2 font-semibold text-slate-800 dark:text-slate-200">
-              ໜ້າ {safePage} / {totalPages}
-            </span>
+            <div className="flex items-center gap-1 px-1.5 font-semibold text-slate-800 dark:text-slate-200">
+              <span>ໜ້າ</span>
+              <input
+                type="number"
+                min={1}
+                max={totalPages}
+                value={safePage}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(val)) {
+                    setPage(Math.max(1, Math.min(totalPages, val)));
+                  }
+                }}
+                aria-label="ເລກໜ້າ"
+                className="w-14 px-1.5 py-0.5 text-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-green-600"
+              />
+              <span>/ {totalPages}</span>
+            </div>
             <button
               type="button"
               disabled={safePage >= totalPages}
@@ -667,6 +854,15 @@ export default function DocList({ type, documents, onView, onAdd, onImport, onBu
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               ຖັດໄປ <ChevronRight size={14} />
+            </button>
+            <button
+              type="button"
+              title="ໜ້າສຸດທ້າຍ"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage(totalPages)}
+              className="inline-flex items-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ChevronsRight size={14} />
             </button>
           </div>
         </div>

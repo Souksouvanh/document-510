@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LogIn, AlertTriangle } from 'lucide-react';
+import { LogIn, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { SealMark } from './ui.jsx';
 import { login } from '../api.js';
 
@@ -8,6 +8,7 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export default function Login({ onLoggedIn, orgName }) {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const [secondsLeft, setSecondsLeft] = useState(0);
@@ -38,6 +39,8 @@ export default function Login({ onLoggedIn, orgName }) {
                         ? `ພະຍາຍາມເຂົ້າສູ່ລະບົບຫຼາຍເກີນໄປ ກະລຸນາລອງໃໝ່ອີກ ${mins} ນາທີ`
                         : 'ພະຍາຍາມເຂົ້າສູ່ລະບົບຫຼາຍເກີນໄປ ກະລຸນາລອງໃໝ່ພາຍຫຼັງ'
                 );
+            } else if (err.status === 409) {
+                setError('ບັນຊີນີ້ກຳລັງເຂົ້າໃຊ້ງານຢູ່ ກະລຸນາອອກຈາກລະບົບກ່ອນ');
             } else if (err.status === 401) {
                 setError('ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ');
             } else {
@@ -82,14 +85,24 @@ export default function Login({ onLoggedIn, orgName }) {
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                         ລະຫັດຜ່ານ
                     </label>
-                    <input
-                        type="password"
-                        className={inputCls}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        autoComplete="current-password"
-                        required
-                    />
+                    <div className="relative">
+                        <input
+                            type={showPassword ? 'text' : 'password'}
+                            className={`${inputCls} pr-10`}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            autoComplete="current-password"
+                            required
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword((s) => !s)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                        >
+                            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                    </div>
                 </div>
 
                 {error && (

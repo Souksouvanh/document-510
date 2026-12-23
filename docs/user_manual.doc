@@ -1,0 +1,120 @@
+﻿<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:w="urn:schemas-microsoft-com:office:word"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8"/>
+<title>ຄູ່ມືການນຳໃຊ້ລະບົບ Doc-510</title>
+<style>
+  body { font-family: "Noto Sans Lao", "Phetsarath OT", "Saysettha OT", sans-serif; font-size: 11pt; line-height: 1.5; color: #111827; }
+  h1 { font-size: 18pt; color: #14532d; border-bottom: 2px solid #16a34a; padding-bottom: 4pt; }
+  h2 { font-size: 14pt; color: #166534; margin-top: 14pt; }
+  h3 { font-size: 12pt; color: #1e293b; margin-top: 10pt; }
+  table { border-collapse: collapse; width: 100%; margin: 8pt 0; }
+  th, td { border: 1px solid #cbd5e1; padding: 5pt 8pt; text-align: left; }
+  th { background-color: #f1f5f9; font-weight: bold; }
+  code { font-family: "Consolas", monospace; background: #f1f5f9; padding: 1pt 3pt; }
+  pre { font-family: "Consolas", monospace; background: #f8fafc; border: 1px solid #cbd5e1; padding: 8pt; white-space: pre-wrap; }
+  blockquote { border-left: 3px solid #16a34a; padding-left: 8pt; color: #334155; background: #f0fdf4; padding: 6pt 8pt; }
+</style>
+</head>
+<body>
+<h1>ຄູ່ມືການນຳໃຊ້ລະບົບຈັດການເອກະສານຂາເຂົ້າ-ຂາອອກ (Doc-510)</h1>
+<blockquote>ຄູ່ມືສະບັບສົມບູນສຳລັບພະນັກງານ ແລະ ຜູ້ດູແລລະບົບ ກົມສື່ສານ ປ້ອງກັນຄວາມສະຫງົບ (Doc-510 v2.0).</blockquote>
+<hr/>
+<h2>1. ການເຂົ້າສູ່ລະບົບ ແລະ ການຈັດການ Session</h2>
+<h3>1.1 ວິທີເຂົ້າສູ່ລະບົບ</h3>
+<ol>
+<li>ເປີດເວັບບຣາວເຊີ (Chrome / Edge) ແລ້ວເຂົ້າໄປທີ່ URL ຂອງລະບົບ (ເຊັ່ນ: <code>http://192.168.11.25</code>).</li>
+<li>ປ້ອນ <strong>ຊື່ຜູ້ໃຊ້ (Username)</strong> ແລະ <strong>ລະຫັດຜ່ານ (Password)</strong>.</li>
+<li>ກົດ <strong>ເຂົ້າສູ່ລະບົບ</strong>.</li>
+</ol>
+<h3>1.2 ກົດລະບຽບຄວາມປອດໄພ (Single Access &amp; Rate Limit)</h3>
+<ul>
+<li><strong>1 ບັນຊີ / 1 ການເຂົ້າໃຊ້ງານ (Single Access):</strong> ບັນຊີທີ່ກຳລັງລັອກອິນຢູ່ເຄື່ອງໜຶ່ງ ຈະບໍ່ສາມາດລັອກອິນຊ້ຳຢູ່ເຄື່ອງອື່ນໄດ້ ຈົນກວ່າຈະກົດ <strong>ອອກຈາກລະບົບ</strong> ກ່ອນ.</li>
+<li><strong>ຖ້າປິດໜ້າຈໍໂດຍບໍ່ໄດ້ກົດອອກ:</strong> ບັນຊີຈະລັອກຄ້າງຊົ່ວຄາວ. ໃຫ້ແຈ້ງ Admin ເຂົ້າໄປໜ້າ <strong>ຈັດການຜູ້ໃຊ້</strong> ແລ້ວກົດປຸ່ມ <strong>ບັງຄັບອອກ</strong> ໃຫ້.</li>
+<li><strong>ອາຍຸການໃຊ້ງານ (Session):</strong> 1 ການລັອກອິນໃຊ້ໄດ້ <code>8 ຊົ່ວໂມງ</code>. ເມື່ອໝົດອາຍຸ ລະບົບຈະພາກັບມາໜ້າລັອກອິນອັດຕະໂນມັດ.</li>
+<li><strong>ປ້ອງກັນການເດົາລະຫັດ:</strong> ຖ້າໃສ່ລະຫັດຜ່ານຜິດຕິດຕໍ່ກັນຫຼາຍຄັ້ງ ລະບົບຈະລັອກຊົ່ວຄາວ (ສະແດງເວລານັບຖອຍຫຼັງຢູ່ປຸ່ມ).</li>
+</ul>
+<h3>1.3 ສິດການໃຊ້ງານຕາມບົດບາດ</h3>
+<table><thead><tr><th>ໜ້າທີ່ / ສິດ</th><th>ພະນັກງານ (<code>staff</code>)</th><th>ຜູ້ດູແລລະບົບ (<code>admin</code>)</th></tr></thead><tbody>
+<tr><td>ເບິ່ງ Dashboard &amp; ລາຍງານ</td><td>✅</td><td>✅</td></tr>
+<tr><td>ບັນທຶກ &amp; ແກ້ໄຂເອກະສານ</td><td>✅</td><td>✅</td></tr>
+<tr><td>ຄົ້ນຫາດ່ວນ (<code>Ctrl+K</code>) &amp; ພິມໃບລົງທະບຽນ</td><td>✅</td><td>✅</td></tr>
+<tr><td>ນຳເຂົ້າ &amp; ສົ່ງອອກ Excel / CSV</td><td>✅</td><td>✅</td></tr>
+<tr><td>ລົບເອກະສານ (ດ່ຽວ / ຫຼາຍສະບັບ)</td><td>❌</td><td>✅</td></tr>
+<tr><td>ເບິ່ງປະຫວັດການແກ້ໄຂເອກະສານ</td><td>❌</td><td>✅</td></tr>
+<tr><td>ຈັດການຜູ້ໃຊ້, Audit Log, ຕັ້ງຄ່າ &amp; Backup</td><td>❌</td><td>✅</td></tr>
+</tbody></table>
+<hr/>
+<h2>2. ໜ້າຫຼັກ (Dashboard)</h2>
+<ul>
+<li><strong>ບັດສະຖິຕິ (KPI Cards):</strong> ສະແດງຍອດເອກະສານຂາເຂົ້າເດືອນນີ້, ຂາອອກເດືອນນີ້, ແລະ ຍອດທັງໝົດ. ສາມາດຄລິກ ຫຼື ກົດ <code>Enter</code> ເທິງບັດເພື່ອຂ້າມໄປໜ້າລາຍການໄດ້.</li>
+<li><strong>ລາຍການເອກະສານລ່າສຸດ:</strong> ສະແດງ 7 ສະບັບລ່າສຸດ, ກອງໄດ້ຕາມ <code>ທັງໝົດ</code> / <code>ຂາເຂົ້າ</code> / <code>ຂາອອກ</code>.</li>
+<li><strong>ເອກະສານດ່ວນຫຼ້າສຸດ:</strong> ສະແດງເອກະສານທີ່ມີລະດັບ <code>ດ່ວນ</code>, <code>ດ່ວນຫຼາຍ</code>, ແລະ <code>ດ່ວນທີ່ສຸດ</code> (ສູງສຸດ 10 ສະບັບ).</li>
+</ul>
+<hr/>
+<h2>3. ການບັນທຶກ ແລະ ແກ້ໄຂເອກະສານ</h2>
+<h3>3.1 ຄຳອະທິບາຍຊ່ອງຂໍ້ມູນ (ຂາເຂົ້າ vs ຂາອອກ)</h3>
+<ul>
+<li><strong>ເລກທີເອກະສານເຂົ້າ / ເລກທີເອກະສານ:</strong> ປະວ່າງໄວ້ເພື່ອໃຫ້ລະບົບສ້າງເລກທີອັດຕະໂນມັດ (ຕົວຢ່າງເລກຕໍ່ໄປຈະສະແດງຢູ່ມຸມຂວາເທິງ). ສຳລັບຂາອອກ ຖ້າພິມສະເພາະຕົວເລກ (ເຊັ່ນ <code>5</code>) ລະບົບຈະຕື່ມເລກ <code>0</code> ແລະ <code>/ຊື່ຫຍໍ້</code> ໃຫ້ອັດຕະໂນມັດ.</li>
+<li>*<em>ວັນທີຮັບເອກະສານ / ລົງວັນທີ (</em>ຈຳເປັນ<em>):</em>* ວັນທີບັນທຶກເຂົ້າລະບົບ.</li>
+<li><strong>ເລກທີເອກະສານຕົ້ນສະບັບ &amp; ລົງວັນທີ:</strong> ເລກທີ ແລະ ວັນທີເທິງໃບເອກະສານຕົ້ນທາງ.</li>
+<li><strong>ລົງລາຍເຊັນ &amp; ວັນທີເຊັນ:</strong> ຊື່ຜູ້ລົງນາມ ແລະ ວັນທີເຊັນ.</li>
+<li><strong>ຮູບແບບ (<code>ສຳເນົາ</code> / <code>ບໍ່ສຳເນົາ</code>):</strong> ກຳນົດວ່າເປັນເອກະສານສຳເນົາ ຫຼື ຕົ້ນສະບັບ.</li>
+<li><strong>ມອບໃຫ້ພະແນກ &amp; ຊື່ເຊັນຮັບ (ຂາເຂົ້າ):</strong> ພະແນກວິຊາສະເພາະທີ່ຮັບຜິດຊອບ ແລະ ຜູ້ເຊັນຮັບ.</li>
+<li>*<em>ມາຈາກພາກສ່ວນ / ຫາພາກສ່ວນ (</em>ຈຳເປັນ<em>):</em>*</li>
+<li><strong>ກົມກອງອ້ອມຂ້າງກະຊວງ:</strong> ເລືອກຈາກລາຍການພ້ອມຊ່ອງຄົ້ນຫາ.</li>
+<li><strong>ນອກກົມກອງ:</strong> ພິມຊື່ພາກສ່ວນພາຍນອກ (ມີຄຳແນະນຳອັດຕະໂນມັດ).</li>
+<li>*<em>ຫົວຂໍ້ເອກະສານ (</em>ຈຳເປັນ<em>), ປະເພດ, ຄວາມຮີບດ່ວນ, ໝາຍເຫດ:</em>* ລາຍລະອຽດເນື້ອໃນ ແລະ ຄວາມສຳຄັນ.</li>
+</ul>
+<h3>3.2 ການແນບໄຟລ໌ &amp; ປ້ອງກັນຂໍ້ມູນຫາຍ</h3>
+<ul>
+<li>ຮອງຮັບໄຟລ໌ <strong>ຮູບພາບ (PNG, JPG, ...)</strong> ແລະ <strong>PDF</strong> ຂະໜາດບໍ່ເກີນ <strong><code>5MB</code></strong>.</li>
+<li>ສາມາດຄລິກເລືອກໄຟລ໌ ຫຼື <strong>ລາກໄຟລ໌ມາວາງ (Drag &amp; Drop)</strong> ໃນກ່ອງອັບໂຫຼດ.</li>
+<li>ຖ້າພິມຂໍ້ມູນຄ້າງໄວ້ແລ້ວກົດນອກກ່ອງ ຫຼື ກົດ <code>Escape</code>, ລະບົບຈະຖາມຢືນຢັນກ່ອນປິດເພື່ອບໍ່ໃຫ້ຂໍ້ມູນຫາຍ.</li>
+</ul>
+<hr/>
+<h2>4. ການຄົ້ນຫາ, ລາຍການ, ພິມ ແລະ Excel</h2>
+<h3>4.1 ປຸ່ມລັດແປ້ນພິມ (Keyboard Shortcuts)</h3>
+<table><thead><tr><th>ປຸ່ມລັດ</th><th>ໜ້າທີ່</th></tr></thead><tbody>
+<tr><td><code>Ctrl + K</code> (ຫຼື <code>Cmd + K</code>)</td><td>ເປີດ/ປິດ ໜ້າຄົ້ນຫາດ່ວນທົ່ວລະບົບ</td></tr>
+<tr><td><code>Ctrl + Enter</code> (ຫຼື <code>Cmd + Enter</code>)</td><td>ບັນທຶກຟອມໃນໜ້າບັນທຶກເອກະສານ</td></tr>
+<tr><td><code>Escape</code></td><td>ປິດ Modal ທີ່ເປີດຢູ່</td></tr>
+<tr><td><code>↑</code> / <code>↓</code> + <code>Enter</code></td><td>ເລື່ອນເລືອກຜົນການຄົ້ນຫາໃນໜ້າຄົ້ນຫາດ່ວນ</td></tr>
+</tbody></table>
+<h3>4.2 ການຈັດການລາຍການ &amp; ພິມໃບລົງທະບຽນ</h3>
+<ul>
+<li><strong>ຕົວກອງ:</strong> ກັ່ນຕອງຕາມປະເພດ, ຄວາມຮີບດ່ວນ, ພະແນກ, ຊ່ວງວັນທີ, ແລະ ຈັດລຽງໄດ້ 4 ແບບ.</li>
+<li><strong>ມຸມມອງ:</strong> ສະຫຼັບລະຫວ່າງ <strong>ຕາຕະລາງ</strong> ແລະ <strong>ກາດ</strong> (ທັງ 2 ແບບຮອງຮັບ checkbox ເລືອກຫຼາຍລາຍການ).</li>
+<li><strong>ພິມໃບລົງທະບຽນ:</strong> ຄລິກເປີດເອກະສານ → ກົດ <strong>ພິມໃບລົງທະບຽນ</strong> (ລະບົບຈະຈັດໜ້າສະເພາະໃບລົງທະບຽນໂດຍອັດຕະໂນມັດ).</li>
+</ul>
+<h3>4.3 ການນຳເຂົ້າ &amp; ສົ່ງອອກ Excel / CSV</h3>
+<ul>
+<li><strong>ສົ່ງອອກ:</strong> ຖ້າບໍ່ຕິກເລືອກລາຍການ ຈະສົ່ງອອກທັງໝົດຕາມຕົວກອງ; ຖ້າຕິກເລືອກ ຈະສົ່ງອອກສະເພາະລາຍການທີ່ເລືອກ.</li>
+<li><strong>ນຳເຂົ້າ Excel/CSV:</strong> ຮອງຮັບ <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>. ແນະນຳໃຫ້ໃຊ້ຫົວຕາຕະລາງພາສາລາວ/ອັງກິດມາດຕະຖານ ແລະ ກວດຕົວຢ່າງກ່ອນກົດຢືນຢັນນຳເຂົ້າ.</li>
+</ul>
+<hr/>
+<h2>5. ຄູ່ມືສຳລັບຜູ້ດູແລລະບົບ (Admin)</h2>
+<ol>
+<li><strong>ຕັ້ງຄ່າລະບົບ:</strong></li>
+</ol>
+<ul>
+<li>ແກ້ໄຂ <strong>ຊື່ອົງກອນ</strong> ແລະ <strong>ພະແນກ</strong> ໃຫ້ສະແດງເທິງ Header ແລະ ໃບປຣິ້ນ.</li>
+<li>ກຳນົດ <strong>ຊື່ຫຍໍ້</strong> ແລະ <strong>ຈຳນວນຫຼັກຕົວເລກ (1–6 ຫຼັກ)</strong> ແຍກກັນລະຫວ່າງຂາເຂົ້າ ແລະ ຂາອອກ.</li>
+<li><strong>ຈັດການຊື່ຫຍໍ້ຂາອອກ (<code>/prefix</code>):</strong> ເພີ່ມ, ແກ້ໄຂ, ລຶບ, ຫຼື ຄືນຄ່າເລີ່ມຕົ້ນ ແລ້ວກົດ <strong>ບັນທຶກການຕັ້ງຄ່າ</strong>.</li>
+<li><strong>ຕັ້ງຄ່າ Counter:</strong> ກຳນົດເລກທີລ່າສຸດປະຈຳປີເພື່ອໃຫ້ສະບັບຕໍ່ໄປນັບຕໍ່ຈາກເລກນັ້ນ <code>+1</code>.</li>
+</ul>
+<ol>
+<li><strong>Backup / Restore JSON:</strong> ໃຊ້ສຳຮອງຂໍ້ມູນທັງໝົດ (ລວມໄຟລ໌ແນບ) ເກັບໄວ້ໃນຄອມພິວເຕີ.</li>
+<li><strong>ຈັດການຜູ້ໃຊ້ &amp; Audit Log:</strong> ຕິດຕາມຜູ້ທີ່ກຳລັງໃຊ້ງານ (<code>ກຳລັງໃຊ້ງານ</code>), ກົດ <code>ບັງຄັບອອກ</code> ເມື່ອຈຳເປັນ, ແລະ ກວດສອບປະຫວັດທຸກການກະທຳໃນ <code>Audit Log</code>.</li>
+</ol>
+<hr/>
+<h2>6. ການແກ້ໄຂບັນຫາເບື້ອງຕົ້ນ (FAQ)</h2>
+<table><thead><tr><th>ອາການ / ຂໍ້ຄວາມແຈ້ງເຕືອນ</th><th>ສາເຫດ &amp; ວິທີແກ້</th></tr></thead><tbody>
+<tr><td><code>ບັນຊີນີ້ກຳລັງເຂົ້າໃຊ້ງານຢູ່ ກະລຸນາອອກຈາກລະບົບກ່ອນ</code></td><td>ມີຄົນລັອກອິນຢູ່ເຄື່ອງອື່ນ ຫຼື ປິດ browser ໂດຍບໍ່ໄດ້ກົດອອກ — ໃຫ້ກົດອອກຈາກເຄື່ອງເດີມ ຫຼື ໃຫ້ Admin ກົດ <code>ບັງຄັບອອກ</code>.</td></tr>
+<tr><td><code>ພະຍາຍາມເຂົ້າສູ່ລະບົບຫຼາຍເກີນໄປ</code></td><td>ໃສ່ລະຫັດຜ່ານຜິດຫຼາຍຄັ້ງ — ລໍຖ້າຕາມເວລາທີ່ນັບຖອຍຫຼັງຢູ່ປຸ່ມ.</td></tr>
+<tr><td><code>ເຊື່ອມຕໍ່ເຊີບເວີບໍ່ໄດ້</code></td><td>ກວດວ່າ Backend API (<code>ພອດ 3001</code>) ເປີດຢູ່ ຫຼື ກວດການເຊື່ອມຕໍ່ເຄືອຂ່າຍ.</td></tr>
+<tr><td><code>ຂະໜາດໄຟລ໌ເກີນ 5MB</code></td><td>ບີບອັດໄຟລ໌ PDF ຫຼື ຫຍໍ້ຂະໜາດຮູບພາບໃຫ້ນ້ອຍກວ່າ 5MB ກ່ອນແນບ.</td></tr>
+</tbody></table>
+</body>
+</html>

@@ -91,7 +91,7 @@ export default function DocFormModal({
       fileData: '',
     };
 
-});
+  });
 
   const [isDirty, setIsDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -112,7 +112,7 @@ export default function DocFormModal({
     }
     return 'internal';
   });
-  
+
   const [orgDropdownOpen, setOrgDropdownOpen] = useState(false);
   const [orgSearch, setOrgSearch] = useState('');
   const orgDropdownRef = useRef(null);
@@ -331,7 +331,7 @@ export default function DocFormModal({
             {!isEdit && previewNumber && (
               <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
                 <Hash size={13} />
-                <span className="text-xs font-semibold font-mono">{previewNumber}</span>
+                <span className="text-xs font-semibold">{previewNumber}</span>
               </div>
             )}
             <button

@@ -163,6 +163,12 @@ body {
   font-feature-settings: "tnum";
 }
 
+/* Hide browser native password reveal icon (Edge) so custom toggle doesn't duplicate */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
 /* Smooth Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

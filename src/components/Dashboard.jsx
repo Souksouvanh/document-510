@@ -12,6 +12,7 @@ import {
   Files,
 } from 'lucide-react';
 import {
+  THAI_MONTHS_SHORT,
   URGENCY_LEVELS,
   formatThaiDate,
   formatThaiDateShort,
@@ -25,23 +26,61 @@ export default function Dashboard({ documents, onView, onGo, onAdd }) {
 
   const now = new Date();
   const currentYear = now.getFullYear();
-  const currentMonthKey = `${currentYear}-${pad(now.getMonth() + 1, 2)}`;
+  const currentMonth = now.getMonth();
+  const currentMonthKey = `${currentYear}-${pad(currentMonth + 1, 2)}`;
+  const todayKey = todayISO();
 
-  const { totalIn, totalOut, inThisMonth, outThisMonth, urgentDocs } = useMemo(() => {
+  const {
+    totalIn,
+    totalOut,
+    inThisMonth,
+    outThisMonth,
+    inToday,
+    outToday,
+    urgentDocs,
+    sixMonths,
+    maxSixMonthVal,
+  } = useMemo(() => {
     let inTotal = 0;
     let outTotal = 0;
     let inMonth = 0;
     let outMonth = 0;
+    let inDay = 0;
+    let outDay = 0;
     const urgent = [];
 
+    // Build last 6 months buckets (oldest -> newest)
+    const months = [];
+    const monthMap = {};
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(currentYear, currentMonth - i, 1);
+      const key = `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}`;
+      const entry = {
+        key,
+        label: THAI_MONTHS_SHORT[d.getMonth()],
+        in: 0,
+        out: 0,
+      };
+      months.push(entry);
+      monthMap[key] = entry;
+    }
+
     for (const d of documents) {
-      const isThisMonth = (d.date || '').startsWith(currentMonthKey);
+      const dateStr = d.date || '';
+      const isThisMonth = dateStr.startsWith(currentMonthKey);
+      const isToday = dateStr === todayKey;
+      const monthBucket = monthMap[dateStr.slice(0, 7)];
+
       if (d.type === 'in') {
         inTotal++;
         if (isThisMonth) inMonth++;
+        if (isToday) inDay++;
+        if (monthBucket) monthBucket.in++;
       } else {
         outTotal++;
         if (isThisMonth) outMonth++;
+        if (isToday) outDay++;
+        if (monthBucket) monthBucket.out++;
       }
       if (
         urgent.length < 10 &&
@@ -51,14 +90,20 @@ export default function Dashboard({ documents, onView, onGo, onAdd }) {
       }
     }
 
+    const maxVal = Math.max(1, ...months.map((m) => Math.max(m.in, m.out)));
+
     return {
       totalIn: inTotal,
       totalOut: outTotal,
       inThisMonth: inMonth,
       outThisMonth: outMonth,
+      inToday: inDay,
+      outToday: outDay,
       urgentDocs: urgent,
+      sixMonths: months,
+      maxSixMonthVal: maxVal,
     };
-  }, [documents, currentMonthKey]);
+  }, [documents, currentMonthKey, todayKey, currentYear, currentMonth]);
 
   // Recent documents
   const recentDocs = useMemo(
@@ -114,7 +159,15 @@ export default function Dashboard({ documents, onView, onGo, onAdd }) {
       {/* ==================================================================
           KPI STATS CARDS
           ================================================================== */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard
+          label="ເອກະສານວັນນີ້"
+          value={inToday + outToday}
+          icon={Calendar}
+          color="emerald"
+          subtitle={`ເຂົ້າ ${inToday} · ອອກ ${outToday} ສະບັບ`}
+          onClick={() => onGo('in')}
+        />
         <StatCard
           label="ເອກະສານເຂົ້າເດືອນນີ້"
           value={inThisMonth}
@@ -312,7 +365,7 @@ export default function Dashboard({ documents, onView, onGo, onAdd }) {
                         }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span className="font-mono-num text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           {doc.docNumber}
                         </span>
                         <span

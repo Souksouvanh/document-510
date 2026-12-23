@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
+const API = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:3001/api`;
 // ---- Login state (stored in this browser) ----
 export const getToken = () => localStorage.getItem("auth_token");
 
@@ -10,7 +10,14 @@ export const getStoredUser = () => {
     }
 };
 
-export const logout = () => {
+export const logout = (notifyServer = true) => {
+    const token = getToken();
+    if (notifyServer && token) {
+        fetch(`${API}/auth/logout`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => {});
+    }
     localStorage.removeItem("auth_token");
     localStorage.removeItem("auth_user");
 };
@@ -51,7 +58,7 @@ async function request(path, options = {}) {
 
     if (res.status === 401 && !path.startsWith("/auth/login")) {
         const hadToken = !!token;
-        logout();
+        logout(false);
         if (hadToken) window.dispatchEvent(new Event("auth:expired"));
         const err = new Error("Session expired, please log in again");
         err.status = 401;
@@ -124,3 +131,6 @@ export const updateUser = (id, data) =>
 
 export const deleteUser = (id) =>
     request(`/users/${id}`, { method: "DELETE" });
+
+export const forceLogoutUser = (id) =>
+    request(`/users/${id}/force-logout`, { method: "POST" });

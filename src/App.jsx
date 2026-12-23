@@ -776,6 +776,7 @@ function MainApp({ user, onLogout }) {
               type="in"
               documents={documents}
               onView={openDoc}
+              onEdit={(d) => setFormModal({ initial: d, defaultType: d.type })}
               onAdd={() => setFormModal({ defaultType: 'in' })}
               onImport={handleImportExcelDocs}
               onBulkDelete={isAdmin ? handleBulkDelete : null}
@@ -786,6 +787,7 @@ function MainApp({ user, onLogout }) {
               type="out"
               documents={documents}
               onView={openDoc}
+              onEdit={(d) => setFormModal({ initial: d, defaultType: d.type })}
               onAdd={() => setFormModal({ defaultType: 'out' })}
               onImport={handleImportExcelDocs}
               onBulkDelete={isAdmin ? handleBulkDelete : null}

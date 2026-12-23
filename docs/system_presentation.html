@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ບົດນຳສະເໜີລະບົບ Doc-510</title>
+  <style>
+    :root {
+      --bg-dark: #0e241b;
+      --bg-light: #f4faf0;
+      --green: #166534;
+      --green-soft: #e8f5e2;
+      --text-dark: #0f172a;
+      --text-muted: #475569;
+      --gold: #eab308;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans Lao Variable", "Noto Sans Lao", "Phetsarath OT", sans-serif;
+      background: #111827;
+      color: var(--text-dark);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+    .slide {
+      width: 100%;
+      max-width: 1120px;
+      aspect-ratio: 16 / 9;
+      background: var(--bg-light);
+      border-radius: 16px;
+      padding: 44px 56px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.35);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.dark {
+      background: var(--bg-dark);
+      color: #f8fafc;
+    }
+    .eyebrow {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+    h1 { font-size: 40px; line-height: 1.25; font-weight: 800; }
+    h2 { font-size: 28px; line-height: 1.3; font-weight: 800; color: var(--green); margin-bottom: 20px; }
+    .slide.dark h2 { color: #86efac; }
+    .subtitle { font-size: 18px; color: #6ee7b7; margin-top: 12px; }
+    .accent-bar { width: 72px; height: 4px; background: var(--gold); border-radius: 99px; margin-top: 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: stretch; flex: 1; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; flex: 1; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; flex: 1; }
+    .card {
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 20px 22px;
+      border: 1px solid #d1fae5;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+    }
+    .card.tint { background: var(--green-soft); }
+    .card.dark-card { background: #143326; border-color: #23533d; color: #f8fafc; }
+    .card h3 { font-size: 17px; font-weight: 700; color: #064e3b; }
+    .card.dark-card h3 { color: #fde047; }
+    .card p, .card li { font-size: 14px; line-height: 1.55; color: var(--text-muted); }
+    .card.dark-card p, .card.dark-card li { color: #d1fae5; }
+    .num { font-size: 22px; font-weight: 800; color: var(--green); }
+    .shot-wrap {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .shot-wrap img {
+      max-width: 100%;
+      max-height: 360px;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+    .shot-caption { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+    .footer {
+      font-size: 12px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+      margin-top: 12px;
+    }
+    .slide.dark .footer { color: #94a3b8; }
+    @media print {
+      @page { size: 16in 9in; margin: 0; }
+      body { background: none; padding: 0; gap: 0; }
+      .slide { border-radius: 0; box-shadow: none; page-break-after: always; max-width: none; width: 100vw; height: 100vh; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Slide 1 -->
+  <section class="slide dark">
+    <div style="margin: auto 0;">
+      <div class="eyebrow">ກົມສື່ສານ ປ້ອງກັນຄວາມສະຫງົບ — ພະແນກຄຸ້ມຄອງລະບົບຄອມພິວເຕີ</div>
+      <h1>ລະບົບຈັດການເອກະສານຂາເຂົ້າ-ຂາອອກ</h1>
+      <div class="subtitle">Doc-510 v2.0 — Web Application ພາຍໃນອົງກອນ (Intranet / LAN &amp; HTTPS)</div>
+      <div class="accent-bar"></div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 1 / 10</span></div>
+  </section>
+
+  <!-- Slide 2 -->
+  <section class="slide">
+    <div>
+      <h2>ຄວາມເປັນມາ ແລະ ບັນຫາທີ່ພົບ</h2>
+      <div class="grid-2">
+        <div class="card"><h3>ການລົງທະບຽນແບບເດີມ</h3><p>ຈົດບັນທຶກໃສ່ປື້ມ ຫຼື ໄຟລ໌ Excel ແຍກສ່ວນ, ເຮັດໃຫ້ຂໍ້ມູນກະແຈກກະຈາຍ ແລະ ກວດສອບຍາກ.</p></div>
+        <div class="card"><h3>ຄວາມຜິດພາດຂອງເລກທີ</h3><p>ອອກເລກທີຊ້ຳ, ຂ້າມເລກ, ຫຼື ຈຳນວນຫຼັກຕົວເລກບໍ່ສະໝ່ຳສະເໝີ.</p></div>
+        <div class="card"><h3>ການຄົ້ນຫາ &amp; ໄຟລ໌ແນບ</h3><p>ຊອກຫາເອກະສານເກົ່າໃຊ້ເວລາດົນ ແລະ ໄຟລ໌ສະແກນ (PDF/ຮູບ) ບໍ່ໄດ້ຕິດກັບລາຍການ.</p></div>
+        <div class="card"><h3>ຄວາມປອດໄພ &amp; ການກວດສອບ</h3><p>ບໍ່ຮູ້ວ່າໃຜແກ້ໄຂຂໍ້ມູນຫຍັງ ແລະ ເວລາໃດ.</p></div>
+      </div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 2 / 10</span></div>
+  </section>
+
+  <!-- Slide 3 -->
+  <section class="slide">
+    <div>
+      <h2>ຈຸດປະສົງ ແລະ ຂອບເຂດຂອງລະບົບ</h2>
+      <div class="grid-4">
+        <div class="card tint"><div class="num">01</div><h3>ລວມສູນຖານຂໍ້ມູນ</h3><p>ລົງທະບຽນເອກະສານ ຂາເຂົ້າ ແລະ ຂາອອກ ໄວ້ໃນຖານຂໍ້ມູນດຽວ.</p></div>
+        <div class="card tint"><div class="num">02</div><h3>ອອກເລກອັດຕະໂນມັດ</h3><p>ແຍກຂາເຂົ້າ-ຂາອອກ ຕາມປີ ແລະ ຕັ້ງຄ່າຫຼັກຕົວເລກໄດ້ເອງ.</p></div>
+        <div class="card tint"><div class="num">03</div><h3>ຄົ້ນຫາ &amp; ພິມໃບທະບຽນ</h3><p>ຄົ້ນຫາທັນທີ, ແນບໄຟລ໌ PDF/ຮູບພາບ, ແລະ ພິມໃບລົງທະບຽນ.</p></div>
+        <div class="card tint"><div class="num">04</div><h3>ສະຖິຕິ &amp; ສົ່ງອອກລາຍງານ</h3><p>ສະຫຼຸບສະຖິຕິລາຍເດືອນ/ປີ ແລະ ສົ່ງອອກ Excel/CSV.</p></div>
+      </div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 3 / 10</span></div>
+  </section>
+
+  <!-- Slide 4 -->
+  <section class="slide">
+    <div>
+      <h2>ສະຖາປັດຕະຍະກຳລະບົບ (Architecture &amp; Tech Stack)</h2>
+      <div class="grid-2">
+        <div class="card"><h3>Frontend</h3><p>React 19 + Vite 8 + Tailwind CSS v4 + Lucide Icons + SheetJS (xlsx).</p></div>
+        <div class="card dark-card"><h3>Backend API</h3><p>Node.js + Express 5 (TypeScript) + Prisma ORM 7 + JWT (HS256) + bcrypt.</p></div>
+        <div class="card"><h3>Database: PostgreSQL</h3><p>ເກັບຂໍ້ມູນເອກະສານ, ຜູ້ໃຊ້, ຕົວນັບເລກທີ, ການຕັ້ງຄ່າ ແລະ Audit Log.</p></div>
+        <div class="card"><h3>Web Server / Proxy</h3><p>Caddy / Nginx ເສີບໄຟລ໌ Static (dist/) ແລະ Proxy /api ໄປ Backend.</p></div>
+      </div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 4 / 10</span></div>
+  </section>
+
+  <!-- Slide 5 (with Website Screenshot: DocFormModal) -->
+  <section class="slide">
+    <div>
+      <h2>ໜ້າຈໍບັນທຶກເອກະສານຂາເຂົ້າ-ຂາອອກ (Live UI)</h2>
+      <div class="grid-2">
+        <div class="card tint">
+          <h3>ຄວາມສາມາດຫຼັກໃນຟອມ</h3>
+          <p>• ອອກເລກທີອັດຕະໂນມັດແຍກຂາເຂົ້າ-ຂາອອກ.</p>
+          <p>• ແຈ້ງເຕືອນເລກທີຊ້ຳທັນທີ ແລະ ກັນກົດບັນທຶກຊ້ຳ.</p>
+          <p>• ຖາມຢືນຢັນກ່ອນປິດ Modal ເມື່ອມີຂໍ້ມູນຄ້າງ.</p>
+          <p>• ແນບຮູບພາບ ຫຼື PDF (ສູງສຸດ 5MB) ພ້ອມຕົວຢ່າງ.</p>
+        </div>
+        <div class="shot-wrap">
+          <img src="./screenshots/doc_form_modal.png" alt="DocFormModal Screenshot" />
+          <div class="shot-caption">ໜ້າຈໍລົງທະບຽນຮັບເອກະສານຂາເຂົ້າ</div>
+        </div>
+      </div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 5 / 10</span></div>
+  </section>
+
+  <!-- Slide 6 -->
+  <section class="slide">
+    <div>
+      <h2>ຄວາມສາມາດຫຼັກ — ຄົ້ນຫາ, ລາຍງານ ແລະ Excel</h2>
+      <div class="grid-2">
+        <div class="card"><h3>ຄົ້ນຫາດ່ວນ (Ctrl + K)</h3><p>ຄົ້ນຫາທັນທີຈາກທຸກໜ້າ ທັງເລກທີ, ຫົວຂໍ້, ພາກສ່ວນ ແລະ ຜູ້ເຊັນ.</p></div>
+        <div class="card"><h3>ມຸມມອງຕາຕະລາງ &amp; ກາດ</h3><p>ກັ່ນຕອງຕາມປະເພດ, ຄວາມຮີບດ່ວນ, ພະແນກ, ຊ່ວງວັນທີ ແລະ ຈັດລຽງ 4 ແບບ.</p></div>
+        <div class="card"><h3>ລາຍງານ &amp; ສະຖິຕິ</h3><p>ສະຫຼຸບຍອດລາຍເດືອນ (ຂາເຂົ້າ vs ຂາອອກ), ອັດຕາສ່ວນປະເພດ, ພະແນກ ແລະ Top 8 ພາກສ່ວນ.</p></div>
+        <div class="card"><h3>Excel / CSV</h3><p>ຮອງຮັບທັງນຳເຂົ້າ (Import) ຂໍ້ມູນເກົ່າຈາກ Excel ແລະ ສົ່ງອອກ (Export) ເປັນ .xlsx / .csv.</p></div>
+      </div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 6 / 10</span></div>
+  </section>
+
+  <!-- Slide 7 -->
+  <section class="slide">
+    <div>
+      <h2>ຄວາມຢືດຢຸ່ນໃນການຕັ້ງຄ່າລະບົບ (Admin Settings)</h2>
+      <div class="grid-2">
+        <div class="card tint"><h3>ຂໍ້ມູນໜ່ວຍງານ</h3><p>ແກ້ໄຂຊື່ອົງກອນ ແລະ ພະແນກໃຫ້ອັບເດດເທິງ Header ແລະ ໃບປຣິ້ນອັດຕະໂນມັດ.</p></div>
+        <div class="card tint"><h3>ແຍກຕັ້ງຄ່າຂາເຂົ້າ-ຂາອອກ</h3><p>ກຳນົດຊື່ຫຍໍ້ ແລະ ຈຳນວນຫຼັກຕົວເລກ (1–6 ຫຼັກ) ແຍກກັນລະຫວ່າງຂາເຂົ້າ ແລະ ຂາອອກ.</p></div>
+        <div class="card tint"><h3>ຈັດການຊື່ຫຍໍ້ຂາອອກ (/prefix)</h3><p>ເພີ່ມ, ແກ້ໄຂ, ລຶບ ຫຼື ຄືນຄ່າເລີ່ມຕົ້ນໄດ້ທັນທີໂດຍບໍ່ຕ້ອງແກ້ໂຄດ.</p></div>
+        <div class="card tint"><h3>Counter ປະຈຳປີ</h3><p>ຕັ້ງຄ່າເລກທີລ່າສຸດເພື່ອເລີ່ມນັບຕໍ່ຈາກເອກະສານເກົ່າໄດ້.</p></div>
+      </div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 7 / 10</span></div>
+  </section>
+
+  <!-- Slide 8 (with Website Screenshot: Login) -->
+  <section class="slide">
+    <div>
+      <h2>ຄວາມປອດໄພ ແລະ ການກວດສອບ (Security &amp; Audit)</h2>
+      <div class="grid-2">
+        <div class="shot-wrap">
+          <img src="./screenshots/login.png" alt="Login Screen Screenshot" />
+          <div class="shot-caption">ໜ້າຈໍເຂົ້າສູ່ລະບົບ (ພ້ອມປຸ່ມສະແດງ/ຊ່ອນລະຫັດຜ່ານ)</div>
+        </div>
+        <div class="card">
+          <h3>ລະບົບປ້ອງກັນຫຼາຍຊັ້ນ</h3>
+          <p>• <strong>Single Active Session:</strong> 1 ບັນຊີລັອກອິນໄດ້ 1 ຈຸດ (409 Conflict) ພ້ອມປຸ່ມ <strong>ບັງຄັບອອກ</strong> ສຳລັບ Admin.</p>
+          <p>• <strong>bcrypt + JWT (8h) + Rate Limit:</strong> ປ້ອງກັນການເດົາລະຫັດຜ່ານ.</p>
+          <p>• <strong>Role-based &amp; Audit Log:</strong> ແຍກສິດ <code>staff</code> / <code>admin</code> ແລະ ບັນທຶກປະຫວັດທຸກການປ່ຽນແປງ.</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 8 / 10</span></div>
+  </section>
+
+  <!-- Slide 9 -->
+  <section class="slide">
+    <div>
+      <h2>ປະສິດທິພາບ, Offline Intranet &amp; Backup</h2>
+      <div class="grid-3">
+        <div class="card tint"><h3>ໂຫຼດໄວ (Code Splitting)</h3><p>ແຍກໂຫຼດໜ້າຍ່ອຍ, Modals ແລະ library xlsx ສະເພາະເວລາໃຊ້ງານ (index ຫຼັກ ~293 kB, gzip ~86 kB).</p></div>
+        <div class="card tint"><h3>ໃຊ້ງານ Offline / Intranet 100%</h3><p>ຟອນ Noto Sans Lao ແລະ JetBrains Mono ຖືກ bundle ພາຍໃນ ບໍ່ຕ້ອງອອກອິນເຕີເນັດ.</p></div>
+        <div class="card dark-card"><h3>ການສຳຮອງຂໍ້ມູນ 2 ຊັ້ນ</h3><p>1. JSON Backup/Restore ຜ່ານໜ້າເວັບ (ລວມໄຟລ໌ແນບຄົບ)<br/>2. PostgreSQL pg_dump ອັດຕະໂນມັດຜ່ານ backup_db.bat (ເກັບ 30 ມື້)</p></div>
+      </div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 9 / 10</span></div>
+  </section>
+
+  <!-- Slide 10 -->
+  <section class="slide dark">
+    <div style="margin: auto 0;">
+      <div class="eyebrow">Doc-510 v2.0 — ກົມສື່ສານ ປ້ອງກັນຄວາມສະຫງົບ</div>
+      <h2>ສະຫຼຸບ ແລະ ແຜນການພັດທະນາຕໍ່ໄປ</h2>
+      <div class="grid-2" style="margin-top: 24px;">
+        <div class="card dark-card">
+          <h3>ສະຖານະປັດຈຸບັນ</h3>
+          <p>ພ້ອມໃຊ້ງານຈິງເທິງ Server ພາຍໃນ (192.168.11.25), ຜ່ານການທົດສອບ Build, Lint (0 errors) ແລະ Unit Test (7/7).</p>
+        </div>
+        <div class="card dark-card">
+          <h3>ແຜນຂະຫຍາຍໃນອະນາຄົດ</h3>
+          <p>• ເພີ່ມ API ປ່ຽນລະຫັດຜ່ານເອງສຳລັບ staff.<br/>• ເພີ່ມ Server-side Pagination ສຳລັບ /api/documents ເມື່ອຂໍ້ມູນສະສົມເກີນ 5,000–10,000+ ສະບັບ.</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer"><span>Doc-510 v2.0</span><span>Slide 10 / 10</span></div>
+  </section>
+
+</body>
+</html>
+

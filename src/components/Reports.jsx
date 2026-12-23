@@ -147,7 +147,7 @@ export default function Reports({ documents }) {
             onChange={(e) => setSelectedYear(e.target.value)}
             className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:border-green-600 cursor-pointer"
           >
-            <option value="all">ທຸກປີ ({documents.length})</option>
+            <option value="all">ທຸກປີ</option>
             {availableYears.map((y) => (
               <option key={y} value={String(y)}>
                 ປີ {toBE(y)}
@@ -369,7 +369,7 @@ export default function Reports({ documents }) {
               {byDepartment.map(([dept, count]) => (
                 <div key={dept} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/80 last:border-0">
                   <span className="font-medium text-slate-800 dark:text-slate-200 truncate pr-2">{dept}</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-green-50 dark:bg-green-950/50 text-green-800 dark:text-green-300 font-semibold font-mono-num shrink-0">
+                  <span className="px-2.5 py-0.5 rounded-full bg-green-50 dark:bg-green-950/50 text-green-800 dark:text-green-300 font-semibold shrink-0">
                     {count} ສະບັບ
                   </span>
                 </div>

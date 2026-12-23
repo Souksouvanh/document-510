@@ -1,0 +1,104 @@
+﻿<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:w="urn:schemas-microsoft-com:office:word"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8"/>
+<title>ບົດນຳສະເໜີລະບົບ Doc-510</title>
+<style>
+  body { font-family: "Noto Sans Lao", "Phetsarath OT", "Saysettha OT", sans-serif; font-size: 11pt; line-height: 1.5; color: #111827; }
+  h1 { font-size: 18pt; color: #14532d; border-bottom: 2px solid #16a34a; padding-bottom: 4pt; }
+  h2 { font-size: 14pt; color: #166534; margin-top: 14pt; }
+  h3 { font-size: 12pt; color: #1e293b; margin-top: 10pt; }
+  table { border-collapse: collapse; width: 100%; margin: 8pt 0; }
+  th, td { border: 1px solid #cbd5e1; padding: 5pt 8pt; text-align: left; }
+  th { background-color: #f1f5f9; font-weight: bold; }
+  code { font-family: "Consolas", monospace; background: #f1f5f9; padding: 1pt 3pt; }
+  pre { font-family: "Consolas", monospace; background: #f8fafc; border: 1px solid #cbd5e1; padding: 8pt; white-space: pre-wrap; }
+  blockquote { border-left: 3px solid #16a34a; padding-left: 8pt; color: #334155; background: #f0fdf4; padding: 6pt 8pt; }
+</style>
+</head>
+<body>
+<h1>ບົດນຳສະເໜີລະບົບຈັດການເອກະສານຂາເຂົ້າ-ຂາອອກ (Doc-510)</h1>
+<hr/>
+<h2>Slide 1: ໜ້າປົກ (Title)</h2>
+<ul>
+<li><strong>ຊື່ລະບົບ:</strong> ລະບົບຈັດການເອກະສານຂາເຂົ້າ-ຂາອອກ (<code>Doc-510 v2.0</code>)</li>
+<li><strong>ໜ່ວຍງານຮັບຜິດຊອບ:</strong> ກົມສື່ສານ ປ້ອງກັນຄວາມສະຫງົບ — ພະແນກຄຸ້ມຄອງລະບົບຄອມພິວເຕີ</li>
+<li><strong>ປະເພດລະບົບ:</strong> Web Application ພາຍໃນອົງກອນ (Intranet / LAN &amp; HTTPS)</li>
+</ul>
+<hr/>
+<h2>Slide 2: ຄວາມເປັນມາ ແລະ ບັນຫາທີ່ພົບ</h2>
+<ul>
+<li><strong>ການລົງທະບຽນແບບເດີມ:</strong> ຈົດບັນທຶກໃສ່ປື້ມ ຫຼື ໄຟລ໌ Excel ແຍກສ່ວນ, ເຮັດໃຫ້ຂໍ້ມູນກະແຈກກະຈາຍ ແລະ ກວດສອບຍາກ.</li>
+<li><strong>ຄວາມຜິດພາດຂອງເລກທີ:</strong> ອອກເລກທີຊ້ຳ, ຂ້າມເລກ, ຫຼື ຈຳນວນຫຼັກຕົວເລກບໍ່ສະໝ່ຳສະເໝີ.</li>
+<li><strong>ການຄົ້ນຫາ &amp; ໄຟລ໌ແນບ:</strong> ຊອກຫາເອກະສານເກົ່າໃຊ້ເວລາດົນ ແລະ ໄຟລ໌ສະແກນ (PDF/ຮູບ) ບໍ່ໄດ້ຕິດກັບລາຍການ.</li>
+<li><strong>ຄວາມປອດໄພ &amp; ການກວດສອບ:</strong> ບໍ່ຮູ້ວ່າໃຜແກ້ໄຂຂໍ້ມູນຫຍັງ ແລະ ເວລາໃດ.</li>
+</ul>
+<hr/>
+<h2>Slide 3: ຈຸດປະສົງ ແລະ ຂອບເຂດຂອງລະບົບ</h2>
+<ol>
+<li>ລວມສູນການລົງທະບຽນເອກະສານ <strong>ຂາເຂົ້າ</strong> ແລະ <strong>ຂາອອກ</strong> ໄວ້ໃນຖານຂໍ້ມູນດຽວ.</li>
+<li>ອອກເລກທີອັດຕະໂນມັດແບບແຍກຂາເຂົ້າ-ຂາອອກ ຕາມປີ ແລະ ຕັ້ງຄ່າຫຼັກຕົວເລກໄດ້ເອງ.</li>
+<li>ຄົ້ນຫາເອກະສານທົ່ວລະບົບໄດ້ທັນທີ, ແນບໄຟລ໌ PDF/ຮູບພາບ, ແລະ ພິມໃບລົງທະບຽນ.</li>
+<li>ມີລະບົບສະຫຼຸບສະຖິຕິລາຍເດືອນ/ລາຍປີ ແລະ ສົ່ງອອກ Excel/CSV ສຳລັບລາຍງານຜູ້ບັງຄັບບັນຊາ.</li>
+</ol>
+<hr/>
+<h2>Slide 4: ສະຖາປັດຕະຍະກຳລະບົບ (Architecture &amp; Tech Stack)</h2>
+<ul>
+<li><strong>Frontend:</strong> React 19 + Vite 8 + Tailwind CSS v4 + Lucide Icons + SheetJS (<code>xlsx</code>).</li>
+<li><strong>Backend API:</strong> Node.js + Express 5 (TypeScript) + Prisma ORM 7 + JWT (<code>HS256</code>) + <code>bcrypt</code>.</li>
+<li><strong>Database:</strong> PostgreSQL (<code>docregistry</code>) ເກັບຂໍ້ມູນເອກະສານ, ຜູ້ໃຊ້, ຕົວນັບເລກທີ, ການຕັ້ງຄ່າ, ແລະ Audit Log.</li>
+<li><strong>Web Server / Proxy:</strong> Caddy ຫຼື Nginx ເສີບໄຟລ໌ Static (<code>dist/</code>) ແລະ Proxy <code>/api</code> ໄປ Backend.</li>
+</ul>
+<hr/>
+<h2>Slide 5: ຄວາມສາມາດຫຼັກ — ການລົງທະບຽນ ແລະ ຕິດຕາມ</h2>
+<ul>
+<li><strong>ຂາເຂົ້າ &amp; ຂາອອກຄົບຊຸດ:</strong> ເກັບເລກທີລົງທະບຽນ, ເລກທີເອກະສານ, ລົງວັນທີ, ຜູ້ລົງລາຍເຊັນ, ວັນທີເຊັນ, ຮູບແບບ (<code>ສຳເນົາ</code> / <code>ບໍ່ສຳເນົາ</code>), ພະແນກຮັບຜິດຊອບ, ແລະ ຊື່ເຊັນຮັບ.</li>
+<li><strong>ກວດສອບອັດຕະໂນມັດ:</strong> ແຈ້ງເຕືອນທັນທີເມື່ອພິມເລກທີຊ້ຳ, ປ້ອງກັນການກົດບັນທຶກຊ້ຳ, ແລະ ຖາມຢືນຢັນກ່ອນປິດ Modal ເມື່ອມີຂໍ້ມູນຄ້າງ.</li>
+<li><strong>ໄຟລ໌ແນບ &amp; ພິມ:</strong> ຮອງຮັບຮູບພາບ ແລະ PDF (ສູງສຸດ <code>5MB</code>), ສະແດງຕົວຢ່າງໃນໜ້າຈໍ, ແລະ ພິມໃບລົງທະບຽນໄດ້ເລີຍ.</li>
+</ul>
+<hr/>
+<h2>Slide 6: ຄວາມສາມາດຫຼັກ — ຄົ້ນຫາ, ລາຍງານ ແລະ Excel</h2>
+<ul>
+<li><strong>ຄົ້ນຫາດ່ວນ (<code>Ctrl + K</code>):</strong> ຄົ້ນຫາໄດ້ທັນທີຈາກທຸກໜ້າ ທັງເລກທີ, ຫົວຂໍ້, ພາກສ່ວນ, ແລະ ຜູ້ເຊັນ.</li>
+<li><strong>ມຸມມອງຕາຕະລາງ &amp; ກາດ:</strong> ກັ່ນຕອງຕາມປະເພດ, ຄວາມຮີບດ່ວນ, ພະແນກ, ຊ່ວງວັນທີ, ແລະ ຈັດລຽງໄດ້ 4 ແບບ.</li>
+<li><strong>ລາຍງານ &amp; ສະຖິຕິ:</strong> ສະຫຼຸບຍອດລາຍເດືອນ (ຂາເຂົ້າ vs ຂາອອກ), ອັດຕາສ່ວນປະເພດ, ພະແນກຮັບຜິດຊອບ, ແລະ ພາກສ່ວນຕິດຕໍ່ຫຼາຍສຸດ (Top 8).</li>
+<li><strong>Excel / CSV:</strong> ຮອງຮັບທັງ <strong>ນຳເຂົ້າ (Import)</strong> ຂໍ້ມູນເກົ່າຈາກ Excel ແລະ <strong>ສົ່ງອອກ (Export)</strong> ລາຍງານເປັນ <code>.xlsx</code> / <code>.csv</code>.</li>
+</ul>
+<hr/>
+<h2>Slide 7: ຄວາມຢືດຢຸ່ນໃນການຕັ້ງຄ່າລະບົບ (Admin Settings)</h2>
+<ul>
+<li><strong>ຂໍ້ມູນໜ່ວຍງານ:</strong> ແກ້ໄຂຊື່ອົງກອນ ແລະ ພະແນກໃຫ້ອັບເດດເທິງ Header ແລະ ໃບປຣິ້ນອັດຕະໂນມັດ.</li>
+<li><strong>ແຍກຕັ້ງຄ່າຂາເຂົ້າ-ຂາອອກ:</strong> ກຳນົດຊື່ຫຍໍ້ ແລະ <strong>ຈຳນວນຫຼັກຕົວເລກ (1–6 ຫຼັກ)</strong> ແຍກກັນລະຫວ່າງຂາເຂົ້າ ແລະ ຂາອອກ.</li>
+<li><strong>ຈັດການຊື່ຫຍໍ້ຂາອອກ (<code>/prefix</code>):</strong> ເພີ່ມ, ແກ້ໄຂ, ລຶບ, ຫຼື ຄືນຄ່າເລີ່ມຕົ້ນໄດ້ທັນທີໂດຍບໍ່ຕ້ອງແກ້ໂຄດ.</li>
+<li><strong>Counter ປະຈຳປີ:</strong> ຕັ້ງຄ່າເລກທີລ່າສຸດເພື່ອເລີ່ມນັບຕໍ່ຈາກເອກະສານເກົ່າໄດ້.</li>
+</ul>
+<hr/>
+<h2>Slide 8: ຄວາມປອດໄພ ແລະ ການກວດສອບ (Security &amp; Audit)</h2>
+<ul>
+<li><strong>Single Active Session (1 User = 1 Access):</strong> 1 ບັນຊີລັອກອິນໄດ້ພຽງ 1 ຈຸດ; ບລັອກການລັອກອິນຊ້ຳ (<code>409 Conflict</code>) ພ້ອມປຸ່ມ <strong>ບັງຄັບອອກ</strong> ສຳລັບ Admin.</li>
+<li><strong>Authentication &amp; Rate Limit:</strong> ເຂົ້າລະຫັດລະຫັດຜ່ານດ້ວຍ <code>bcrypt</code>, Token ອາຍຸ 8 ຊົ່ວໂມງ, ແລະ ຈຳກັດການລອງລະຫັດຜ່ານຜິດ.</li>
+<li><strong>Role-based Access Control:</strong> ແຍກສິດ <code>staff</code> ແລະ <code>admin</code> ຢ່າງຊັດເຈນ.</li>
+<li><strong>Audit Log &amp; Document History:</strong> ບັນທຶກທຸກການສ້າງ, ແກ້ໄຂ (ຄ່າເກົ່າ → ຄ່າໃໝ່), ລົບ, ແລະ ການເຂົ້າ-ອອກລະບົບ.</li>
+</ul>
+<hr/>
+<h2>Slide 9: ປະສິດທິພາບ, Offline Intranet &amp; Backup</h2>
+<ul>
+<li><strong>ໂຫຼດໄວ (Code Splitting):</strong> ແຍກໂຫຼດໜ້າຍ່ອຍ, Modals, ແລະ library <code>xlsx</code> ສະເພາະເວລາໃຊ້ງານ (<code>index</code> ຫຼັກ ~<code>292 kB</code>, gzip ~<code>85 kB</code>).</li>
+<li><strong>ໃຊ້ງານ Offline / Intranet 100%:</strong> ຟອນ <code>Noto Sans Lao</code> ແລະ <code>JetBrains Mono</code> ຖືກ bundle ພາຍໃນ ບໍ່ຕ້ອງອອກອິນເຕີເນັດ.</li>
+<li><strong>ການສຳຮອງຂໍ້ມູນ 2 ຊັ້ນ:</strong></li>
+</ul>
+<ol>
+<li><strong>JSON Backup/Restore</strong> ຜ່ານໜ້າເວັບ (ລວມໄຟລ໌ແນບຄົບ).</li>
+<li><strong>PostgreSQL <code>pg_dump</code> ອັດຕະໂນມັດ</strong> ຜ່ານ <code>backup_db.bat</code> + Windows Task Scheduler (ເກັບຍ້ອນຫຼັງ 30 ມື້).</li>
+</ol>
+<hr/>
+<h2>Slide 10: ສະຫຼຸບ ແລະ ແຜນການພັດທະນາຕໍ່ໄປ</h2>
+<ul>
+<li><strong>ສະຖານະປັດຈຸບັນ:</strong> ພ້ອມໃຊ້ງານຈິງເທິງ Server ພາຍໃນ (<code>192.168.11.25</code>), ຜ່ານການທົດສອບ Build, Lint (<code>0 errors</code>), ແລະ Unit Test (<code>7/7</code>).</li>
+<li><strong>ແຜນຂະຫຍາຍໃນອະນາຄົດ:</strong></li>
+<li>ເພີ່ມ API ປ່ຽນລະຫັດຜ່ານເອງສຳລັບ <code>staff</code>.</li>
+<li>ເພີ່ມ Server-side Pagination ສຳລັບ <code>/api/documents</code> ເມື່ອຂໍ້ມູນສະສົມເກີນ 5,000–10,000+ ສະບັບ.</li>
+</ul>
+</body>
+</html>

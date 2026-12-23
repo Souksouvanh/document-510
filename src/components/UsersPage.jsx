@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, KeyRound, Trash2, X } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Plus, KeyRound, Trash2, X, LogOut, Pencil, Eye, EyeOff, Search } from 'lucide-react';
 import { Btn } from './ui.jsx';
-import { getUsers, createUser, updateUser, deleteUser } from '../api.js';
+import { getUsers, createUser, updateUser, deleteUser, forceLogoutUser } from '../api.js';
 
 const ROLE_LABEL = { admin: 'ຜູ້ດູແລລະບົບ', staff: 'ພະນັກງານ' };
 
@@ -48,6 +48,7 @@ function Modal({ title, onClose, busy = false, children }) {
 
 function AddUserModal({ onClose, onCreated, onToast }) {
     const [form, setForm] = useState({ username: '', name: '', password: '', role: 'staff' });
+    const [showPassword, setShowPassword] = useState(false);
     const [saving, setSaving] = useState(false);
     const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -79,7 +80,22 @@ function AddUserModal({ onClose, onCreated, onToast }) {
             </div>
             <div>
                 <label className={labelCls}>ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 8 ຕົວ)</label>
-                <input type="password" className={inputCls} value={form.password} onChange={set('password')} />
+                <div className="relative">
+                    <input
+                        type={showPassword ? 'text' : 'password'}
+                        className={`${inputCls} pr-10`}
+                        value={form.password}
+                        onChange={set('password')}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => setShowPassword((s) => !s)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                </div>
             </div>
             <div>
                 <label className={labelCls}>ສິດການໃຊ້ງານ</label>
@@ -100,6 +116,7 @@ function AddUserModal({ onClose, onCreated, onToast }) {
 
 function ResetPasswordModal({ user, onClose, onToast }) {
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [saving, setSaving] = useState(false);
 
     async function submit() {
@@ -120,11 +137,68 @@ function ResetPasswordModal({ user, onClose, onToast }) {
         <Modal title={`ຕັ້ງລະຫັດຜ່ານໃໝ່: ${user.username}`} onClose={onClose} busy={saving}>
             <div>
                 <label className={labelCls}>ລະຫັດຜ່ານໃໝ່ (ຢ່າງໜ້ອຍ 8 ຕົວ)</label>
+                <div className="relative">
+                    <input
+                        type={showPassword ? 'text' : 'password'}
+                        className={`${inputCls} pr-10`}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        autoFocus
+                    />
+                    <button
+                        type="button"
+                        onClick={() => setShowPassword((s) => !s)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+                <Btn variant="secondary" size="sm" onClick={onClose} disabled={saving}>ຍົກເລີກ</Btn>
+                <Btn variant="primary" size="sm" onClick={saving ? undefined : submit} disabled={saving}>
+                    {saving ? 'ກຳລັງບັນທຶກ...' : 'ບັນທຶກ'}
+                </Btn>
+            </div>
+        </Modal>
+    );
+}
+
+function EditNameModal({ user, onClose, onUpdated, onToast }) {
+    const [name, setName] = useState(user.name || '');
+    const [saving, setSaving] = useState(false);
+
+    async function submit() {
+        const trimmed = name.trim();
+        if (!trimmed) return onToast?.('ກະລຸນາໃສ່ຊື່ທີ່ສະແດງ', 'error');
+        setSaving(true);
+        try {
+            const updated = await updateUser(user.id, { name: trimmed });
+            onUpdated?.(updated);
+            onToast?.('ແກ້ໄຂຊື່ຜູ້ໃຊ້ສຳເລັດ', 'success');
+            onClose?.();
+        } catch (e) {
+            onToast?.(e.message, 'error');
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <Modal title={`ແກ້ໄຂຊື່: ${user.username}`} onClose={onClose} busy={saving}>
+            <div>
+                <label className={labelCls}>ຊື່ທີ່ສະແດງ</label>
                 <input
-                    type="password"
                     className={inputCls}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !saving) {
+                            e.preventDefault();
+                            submit();
+                        }
+                    }}
                     autoFocus
                 />
             </div>
@@ -142,8 +216,11 @@ export default function UsersPage({ currentUser, onToast }) {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [addOpen, setAddOpen] = useState(false);
+    const [editUser, setEditUser] = useState(null);
     const [resetUser, setResetUser] = useState(null);
     const [confirmId, setConfirmId] = useState(null);
+    const [search, setSearch] = useState('');
+    const [roleFilter, setRoleFilter] = useState('all');
 
     const load = useCallback(async () => {
         try {
@@ -180,15 +257,82 @@ export default function UsersPage({ currentUser, onToast }) {
         }
     }
 
+    async function handleForceLogout(u) {
+        try {
+            await forceLogoutUser(u.id);
+            setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, hasActiveSession: false } : x)));
+            onToast?.(`ບັງຄັບອອກຈາກລະບົບ ${u.username} ສຳເລັດ`, 'success');
+        } catch (e) {
+            onToast?.(e.message, 'error');
+        }
+    }
+
+    const summary = useMemo(() => {
+        let admins = 0;
+        let staff = 0;
+        let active = 0;
+        for (const u of users) {
+            if (u.role === 'admin') admins++;
+            else staff++;
+            if (u.hasActiveSession) active++;
+        }
+        return { total: users.length, admins, staff, active };
+    }, [users]);
+
+    const filteredUsers = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        return users.filter((u) => {
+            if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+            if (!q) return true;
+            return (
+                (u.name || '').toLowerCase().includes(q) ||
+                (u.username || '').toLowerCase().includes(q)
+            );
+        });
+    }, [users, search, roleFilter]);
+
     return (
         <div className="space-y-4 max-w-4xl">
-            <div className="flex items-center justify-between">
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                    ຜູ້ໃຊ້ທັງໝົດ {users.length} ຄົນ
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">
+                        ທັງໝົດ {summary.total}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full bg-green-100 dark:bg-green-950/60 text-green-800 dark:text-green-300 font-semibold">
+                        Admin {summary.admins}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-semibold">
+                        ພະນັກງານ {summary.staff}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold">
+                        ກຳລັງໃຊ້ງານ {summary.active}
+                    </span>
+                </div>
                 <Btn variant="primary" size="sm" onClick={() => setAddOpen(true)}>
                     <Plus size={14} /> ເພີ່ມຜູ້ໃຊ້
                 </Btn>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="ຄົ້ນຫາຊື່ ຫຼື ຊື່ຜູ້ໃຊ້..."
+                        className={`${inputCls} pl-9`}
+                    />
+                </div>
+                <select
+                    value={roleFilter}
+                    onChange={(e) => setRoleFilter(e.target.value)}
+                    className={`${inputCls} sm:w-48`}
+                >
+                    <option value="all">ທຸກສິດການໃຊ້ງານ</option>
+                    <option value="admin">{ROLE_LABEL.admin}</option>
+                    <option value="staff">{ROLE_LABEL.staff}</option>
+                </select>
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
@@ -205,7 +349,14 @@ export default function UsersPage({ currentUser, onToast }) {
                             </tr>
                         </thead>
                         <tbody>
-                            {users.map((u) => {
+                            {filteredUsers.length === 0 ? (
+                                <tr>
+                                    <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-400">
+                                        ບໍ່ພົບຜູ້ໃຊ້ທີ່ຄົ້ນຫາ
+                                    </td>
+                                </tr>
+                            ) : (
+                            filteredUsers.map((u) => {
                                 const isMe = u.id === currentUser?.id;
                                 return (
                                     <tr
@@ -217,6 +368,11 @@ export default function UsersPage({ currentUser, onToast }) {
                                             {isMe && (
                                                 <span className="ml-2 text-[11px] text-green-600 dark:text-green-400">
                                                     (ທ່ານ)
+                                                </span>
+                                            )}
+                                            {u.hasActiveSession && (
+                                                <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                                    ກຳລັງໃຊ້ງານ
                                                 </span>
                                             )}
                                         </td>
@@ -249,6 +405,14 @@ export default function UsersPage({ currentUser, onToast }) {
                                                     </>
                                                 ) : (
                                                     <>
+                                                        {!isMe && u.hasActiveSession && (
+                                                            <Btn variant="secondary" size="xs" onClick={() => handleForceLogout(u)}>
+                                                                <LogOut size={13} /> ບັງຄັບອອກ
+                                                            </Btn>
+                                                        )}
+                                                        <Btn variant="secondary" size="xs" onClick={() => setEditUser(u)}>
+                                                            <Pencil size={13} /> ແກ້ໄຂຊື່
+                                                        </Btn>
                                                         <Btn variant="secondary" size="xs" onClick={() => setResetUser(u)}>
                                                             <KeyRound size={13} /> ຕັ້ງລະຫັດຜ່ານໃໝ່
                                                         </Btn>
@@ -263,7 +427,8 @@ export default function UsersPage({ currentUser, onToast }) {
                                         </td>
                                     </tr>
                                 );
-                            })}
+                            })
+                            )}
                         </tbody>
                     </table>
                 )}
@@ -273,6 +438,16 @@ export default function UsersPage({ currentUser, onToast }) {
                 <AddUserModal
                     onClose={() => setAddOpen(false)}
                     onCreated={(u) => setUsers((prev) => [...prev, u])}
+                    onToast={onToast}
+                />
+            )}
+            {editUser && (
+                <EditNameModal
+                    user={editUser}
+                    onClose={() => setEditUser(null)}
+                    onUpdated={(updated) =>
+                        setUsers((prev) => prev.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)))
+                    }
                     onToast={onToast}
                 />
             )}

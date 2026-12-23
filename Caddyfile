@@ -1,0 +1,14 @@
+:80 {
+    root * d:\my_program\document-510\dist
+    encode gzip
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:3001
+    }
+
+    handle {
+        try_files {path} /index.html
+        file_server
+    }
+}
+

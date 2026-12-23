@@ -1,0 +1,75 @@
+﻿<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:w="urn:schemas-microsoft-com:office:word"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8"/>
+<title>ບົດນຳສະເໜີລະບົບ Doc-510</title>
+<style>
+  body { font-family: "Noto Sans Lao", "Phetsarath OT", "Saysettha OT", sans-serif; font-size: 11pt; line-height: 1.5; color: #111827; }
+  h1 { font-size: 18pt; color: #14532d; border-bottom: 2px solid #16a34a; padding-bottom: 4pt; }
+  h2 { font-size: 14pt; color: #166534; margin-top: 14pt; }
+  h3 { font-size: 12pt; color: #1e293b; margin-top: 10pt; }
+  table { border-collapse: collapse; width: 100%; margin: 8pt 0; }
+  th, td { border: 1px solid #cbd5e1; padding: 5pt 8pt; text-align: left; }
+  th { background-color: #f1f5f9; font-weight: bold; }
+  code { font-family: "Consolas", monospace; background: #f1f5f9; padding: 1pt 3pt; }
+  pre { font-family: "Consolas", monospace; background: #f8fafc; border: 1px solid #cbd5e1; padding: 8pt; white-space: pre-wrap; }
+  blockquote { border-left: 3px solid #16a34a; padding-left: 8pt; color: #334155; background: #f0fdf4; padding: 6pt 8pt; }
+</style>
+</head>
+<body>
+<h1>ບົດນຳສະເໜີລະບົບຈັດການເອກະສານຂາເຂົ້າ-ຂາອອກ (Doc-510)</h1>
+<hr/>
+<h2>Slide 1: ຫົວຂໍ້ ແລະ ພາບລວມ</h2>
+<ul>
+<li><strong>ຊື່ລະບົບ:</strong> ລະບົບຈັດການເອກະສານຂາເຂົ້າ-ຂາອອກ (<code>Doc-510 v2.0</code>)</li>
+<li><strong>ໜ່ວຍງານ:</strong> ກົມສື່ສານ ປ້ອງກັນຄວາມສະຫງົບ — ພະແນກຄຸ້ມຄອງລະບົບຄອມພິວເຕີ</li>
+<li><strong>ເປົ້າໝາຍ:</strong> ປ່ຽນການລົງທະບຽນເອກະສານຈາກປື້ມບັນທຶກ/ໄຟລ໌ແຍກສ່ວນ ມາເປັນລະບົບດິຈິຕອນລວມສູນ ທີ່ຄົ້ນຫາໄວ, ອອກເລກທີອັດຕະໂນມັດ, ຕິດຕາມໄດ້ທຸກຂັ້ນຕອນ, ແລະ ປອດໄພ.</li>
+</ul>
+<hr/>
+<h2>Slide 2: ບັນຫາທີ່ລະບົບຊ່ວຍແກ້ໄຂ</h2>
+<ul>
+<li><strong>ອອກເລກຊ້ຳ / ຂ້າມເລກ:</strong> ລະບົບສ້າງເລກທີລຽງຕໍ່ເນື່ອງອັດຕະໂນມັດ ພ້ອມແຈ້ງເຕືອນທັນທີເມື່ອພົບເລກຊ້ຳ.</li>
+<li><strong>ຄົ້ນຫາເອກະສານຊ້າ:</strong> ຄົ້ນຫາຂ້າມທຸກຟິວໄດ້ພາຍໃນວິນາທີຜ່ານ <code>Ctrl + K</code> ຫຼື ຕົວກອງຫຼາຍເງື່ອນໄຂ.</li>
+<li><strong>ໄຟລ໌ແນບກະແຈກກະຈາຍ:</strong> ເກັບຮູບຖ່າຍ ແລະ PDF (ສູງສຸດ 5MB/ສະບັບ) ຕິດກັບລາຍການເອກະສານໂດຍກົງ ພ້ອມສະແດງຕົວຢ່າງໃນໜ້າຈໍ.</li>
+<li><strong>ຂາດການຕິດຕາມ &amp; ສະຖິຕິ:</strong> ມີ Dashboard ສະຫຼຸບປະຈຳເດືອນ, ເອກະສານດ່ວນ, ແລະ ລາຍງານປະຈຳປີທີ່ສົ່ງອອກ Excel/CSV ໄດ້.</li>
+</ul>
+<hr/>
+<h2>Slide 3: ສະຖາປັດຕະຍະກຳລະບົບ (Tech Stack)</h2>
+<pre>
+flowchart LR
+  User["ຜູ້ໃຊ້ (Browser)"] --&gt; Proxy["Web Server / Reverse Proxy"]
+  Proxy --&gt; FE["Frontend: React 19 + Vite + Tailwind CSS v4"]
+  Proxy --&gt; API["Backend: Node.js + Express 5 + JWT"]
+  API --&gt; ORM["Prisma ORM"]
+  ORM --&gt; DB[("PostgreSQL (docregistry)")]
+</pre>
+<ul>
+<li><strong>Frontend:</strong> React 19, Vite 8, Tailwind CSS v4, Lucide Icons, SheetJS (<code>xlsx</code>).</li>
+<li><strong>Backend:</strong> Express 5, TypeScript, Prisma 7, PostgreSQL, JWT (<code>HS256</code>), <code>bcrypt</code>, <code>helmet</code>, <code>express-rate-limit</code>.</li>
+<li><strong>Offline Ready:</strong> ຟອນພາສາລາວ (<code>Noto Sans Lao</code>) ແລະ <code>JetBrains Mono</code> ຖືກ bundle ພາຍໃນ ໃຊ້ງານໃນ Intranet ໂດຍບໍ່ຕ້ອງອີງອິນເຕີເນັດ.</li>
+</ul>
+<hr/>
+<h2>Slide 4: ຄວາມສາມາດຫຼັກຂອງລະບົບ</h2>
+<ol>
+<li><strong>ລົງທະບຽນຂາເຂົ້າ-ຂາອອກຄົບວົງຈອນ:</strong> ຮອງຮັບທຸກຊ່ອງຂໍ້ມູນທາງລັດຖະການ, ອອກເລກທີອັດຕະໂນມັດ, ແລະ ພິມໃບລົງທະບຽນໄດ້ທັນທີ.</li>
+<li><strong>ຕັ້ງຄ່າເລກທີຢືດຢຸ່ນ:</strong> ແຍກຈຳນວນຫຼັກຕົວເລກ (1–6 ຫຼັກ) ລະຫວ່າງຂາເຂົ້າ-ຂາອອກ ແລະ ເພີ່ມ/ແກ້/ລຶບຊື່ຫຍໍ້ຂາອອກ (<code>/prefix</code>) ໄດ້ເອງ.</li>
+<li><strong>ນຳເຂົ້າ &amp; ສົ່ງອອກ Excel/CSV:</strong> ຮອງຮັບການອັບໂຫຼດຂໍ້ມູນເກົ່າຈາກ Excel ແລະ ສົ່ງອອກລາຍງານເປັນ <code>.xlsx</code> ຫຼື <code>.csv</code>.</li>
+<li><strong>ລະບົບສຳຮອງຂໍ້ມູນ:</strong> ມີທັງ JSON Backup/Restore (ລວມໄຟລ໌ແນບ) ແລະ Script ສຳຮອງຖານຂໍ້ມູນ PostgreSQL ອັດຕະໂນມັດ.</li>
+</ol>
+<hr/>
+<h2>Slide 5: ຄວາມປອດໄພ ແລະ ການກວດສອບ</h2>
+<ul>
+<li><strong>ການຢືນຢັນຕົວຕົນ:</strong> ເຂົ້າລະຫັດລະຫັດຜ່ານດ້ວຍ <code>bcrypt</code> + JWT ອາຍຸ 8 ຊົ່ວໂມງ + Rate Limiting ປ້ອງກັນການເດົາລະຫັດ.</li>
+<li><strong>Single Active Session (1 User = 1 Access):</strong> ບັງຄັບໃຊ້ 1 ບັນຊີຕໍ່ 1 ການເຂົ້າໃຊ້ງານຜ່ານ <code>activeJti</code> ໃນຖານຂໍ້ມູນ ພ້ອມປຸ່ມ <strong>ບັງຄັບອອກ</strong> ສຳລັບ Admin.</li>
+<li><strong>ແຍກສິດ (<code>admin</code> / <code>staff</code>):</strong> ຈຳກັດການລົບເອກະສານ, ຈັດການຜູ້ໃຊ້, ແລະ ຕັ້ງຄ່າລະບົບສະເພາະ Admin.</li>
+<li><strong>Audit Log &amp; History:</strong> ບັນທຶກປະຫວັດການສ້າງ, ແກ້ໄຂ (ສະແດງຄ່າເກົ່າ → ຄ່າໃໝ່), ລົບ, ແລະ ການເຂົ້າ-ອອກລະບົບທຸກຄັ້ງ.</li>
+</ul>
+<hr/>
+<h2>Slide 6: ປະສິດທິພາບ ແລະ ການຂະຫຍາຍຕົວ</h2>
+<ul>
+<li><strong>Code Splitting:</strong> ແຍກໂຫຼດໜ້າຍ່ອຍ, Modals, ແລະ library <code>xlsx</code> (<code>423.91 kB</code>) ສະເພາະເວລາໃຊ້ງານ ເຮັດໃຫ້ໜ້າຫຼັກໂຫຼດໄວ (<code>~292 kB</code>, gzip <code>~85 kB</code>).</li>
+<li><strong>ອະນາຄົດ (Roadmap):</strong> ສາມາດຂະຫຍາຍເພີ່ມ API ປ່ຽນລະຫັດຜ່ານເອງສຳລັບ <code>staff</code> ແລະ server-side pagination ເມື່ອເອກະສານເກີນ 5,000–10,000+ ສະບັບ.</li>
+</ul>
+</body>
+</html>

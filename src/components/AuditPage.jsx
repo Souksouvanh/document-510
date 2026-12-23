@@ -3,7 +3,7 @@ import { getAuditLogs } from "../api.js";
 import { todayISO } from "../documentData.js";
 const PAGE_SIZE = 25;
 
-const ACTIONS = ["CREATE", "UPDATE", "DELETE", "LOGIN"];
+const ACTIONS = ["CREATE", "UPDATE", "DELETE", "LOGIN", "LOGOUT", "FORCE_LOGOUT"];
 const ENTITIES = ["Document", "User", "Settings", "Counter"];
 
 const ACTION_STYLE = {
@@ -11,6 +11,35 @@ const ACTION_STYLE = {
     UPDATE: "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
     DELETE: "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300",
     LOGIN: "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
+    LOGOUT: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+    FORCE_LOGOUT: "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300",
+};
+
+const ACTION_LABEL = {
+    CREATE: "ສ້າງ",
+    UPDATE: "ແກ້ໄຂ",
+    DELETE: "ລົບ",
+    LOGIN: "ເຂົ້າລະບົບ",
+    LOGOUT: "ອອກລະບົບ",
+    FORCE_LOGOUT: "ບັງຄັບອອກ",
+};
+
+const ENTITY_LABEL = {
+    Document: "ເອກະສານ",
+    User: "ຜູ້ໃຊ້",
+    Settings: "ການຕັ້ງຄ່າ",
+    Counter: "ຕົວນັບເລກທີ",
+};
+
+const DETAIL_KEY_LABEL = {
+    docNumber: "ເລກທີ",
+    subject: "ເລື່ອງ",
+    username: "ຊື່ຜູ້ໃຊ້",
+    role: "ສິດ",
+    changed: "ແກ້ໄຂ",
+    fields: "ຟິວທີ່ແກ້",
+    type: "ປະເພດ",
+    value: "ຄ່າ",
 };
 
 const fmt = (d) => {
@@ -22,13 +51,31 @@ const fmt = (d) => {
 };
 
 const detailText = (v) => {
-    if (v == null) return "";
-    if (typeof v === "string") return v;
-    try {
-        return JSON.stringify(v);
-    } catch {
-        return String(v);
+    if (v == null || v === "") return "";
+    let obj = v;
+    if (typeof v === "string") {
+        try {
+            obj = JSON.parse(v);
+        } catch {
+            return v;
+        }
     }
+    if (typeof obj !== "object" || obj === null) return String(obj);
+
+    const parts = [];
+    for (const [k, val] of Object.entries(obj)) {
+        if (k === "diff" && val && typeof val === "object") {
+            const diffStr = Object.entries(val)
+                .map(([f, d]) => `${f}: ${d?.from || "-"} → ${d?.to || "-"}`)
+                .join(", ");
+            if (diffStr) parts.push(diffStr);
+            continue;
+        }
+        const label = DETAIL_KEY_LABEL[k] || k;
+        const formatted = Array.isArray(val) ? val.join(", ") : String(val ?? "-");
+        parts.push(`${label}: ${formatted}`);
+    }
+    return parts.join(" · ");
 };
 
 const field =
@@ -175,7 +222,7 @@ export default function AuditPage() {
                     <option value="">ທຸກການກະທຳ</option>
                     {ACTIONS.map((a) => (
                         <option key={a} value={a}>
-                            {a}
+                            {ACTION_LABEL[a] || a} ({a})
                         </option>
                     ))}
                 </select>
@@ -190,7 +237,7 @@ export default function AuditPage() {
                     <option value="">ທຸກປະເພດ</option>
                     {ENTITIES.map((a) => (
                         <option key={a} value={a}>
-                            {a}
+                            {ENTITY_LABEL[a] || a}
                         </option>
                     ))}
                 </select>
@@ -278,11 +325,11 @@ export default function AuditPage() {
                                             "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                                             }`}
                                     >
-                                        {l.action}
+                                        {ACTION_LABEL[l.action] || l.action}
                                     </span>
                                 </td>
                                 <td className={td}>
-                                    {l.entity}
+                                    {ENTITY_LABEL[l.entity] || l.entity}
                                     {l.entityId ? ` #${String(l.entityId).slice(0, 14)}` : ""}
                                 </td>
                                 <td className={`${td} text-slate-500 dark:text-slate-400 break-all`}>

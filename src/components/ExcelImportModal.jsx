@@ -539,6 +539,7 @@ export default function ExcelImportModal({ defaultType = 'auto', existingDocs = 
       'ລະດັບຄວາມຮີບດ່ວນ',
       'ສະຖານະ',
       'ກຳນົດຕອບກັບ',
+      'ມອບໃຫ້ພະແນກ',
       'ໝາຍເຫດ',
     ];
     const sampleRows = [
@@ -556,6 +557,7 @@ export default function ExcelImportModal({ defaultType = 'auto', existingDocs = 
         'ດ່ວນ',
         'ລໍຖ້າດຳເນີນການ',
         '2026-11-20',
+        'ພະແນກຄຸ້ມຄອງລະບົບຄອມພິວເຕີ',
         'ມອບໝາຍໃຫ້ທີມງານໄອທີກະກຽມຂໍ້ມູນ',
       ],
       [
@@ -571,6 +573,7 @@ export default function ExcelImportModal({ defaultType = 'auto', existingDocs = 
         'ໜັງສືສະເໜີ',
         'ປົກກະຕິ',
         'ສົ່ງແລ້ວ',
+        '',
         '',
         '',
       ],
